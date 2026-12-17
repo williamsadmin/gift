@@ -78,7 +78,9 @@ alter table gift_items enable row level security;
 -- Lists: everyone it's shared with can see it; only the owner can rename,
 -- delete or create one.
 drop policy if exists "gift_lists read" on gift_lists;
-create policy "gift_lists read" on gift_lists for select using (gift_can_access(id));
+-- The owner check comes first so a list you've just created can be read
+-- back straight away (the function can't see a row mid-insert).
+create policy "gift_lists read" on gift_lists for select using (owner_id = auth.uid() or gift_can_access(id));
 drop policy if exists "gift_lists insert" on gift_lists;
 create policy "gift_lists insert" on gift_lists for insert with check (owner_id = auth.uid());
 drop policy if exists "gift_lists owner update" on gift_lists;

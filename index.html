@@ -52,6 +52,9 @@
   input,select,textarea{width:100%;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;color:var(--text);font:inherit;font-size:16px;padding:11px 12px;}
   input::placeholder,textarea::placeholder{color:#6E6279;}
   input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:transparent;}
+  /* iPhones draw date boxes wider than their container and shorter when empty */
+  input[type="date"]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;min-height:46px;}
+  input[type="date"]::-webkit-date-and-time-value{text-align:left;}
   textarea{min-height:64px;resize:vertical;}
   .money{position:relative;}
   .money span{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--dim);font-weight:600;pointer-events:none;}
