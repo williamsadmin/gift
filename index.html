@@ -1,0 +1,1064 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Gift</title>
+<meta name="description" content="Gift lists for every occasion, with a budget for each person.">
+<meta name="theme-color" content="#14101A">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Gift">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --bg:#14101A; --surface:#1C1723; --surface-2:#251F2E; --border:#342C3F;
+    --text:#F4EEF6; --dim:#A296AE; --accent:#F472B6; --accent-soft:rgba(244,114,182,.14);
+    --ink:#2A0A1C; --good:#3DDC97; --bad:#FF6B6B;
+  }
+  *{box-sizing:border-box;}
+  html{-webkit-text-size-adjust:100%;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased;}
+  h1{font-size:28px;font-weight:800;margin:0 0 4px;letter-spacing:-.02em;word-wrap:break-word;}
+  h2{font-size:18px;font-weight:700;margin:0 0 12px;}
+  .sub{color:var(--dim);margin:0 0 14px;font-size:14px;}
+  button{font-family:inherit;}
+  [hidden]{display:none !important;}
+
+  /* Layout */
+  .app-header{position:sticky;top:0;z-index:20;background:rgba(20,16,26,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--border);padding:calc(10px + env(safe-area-inset-top)) 16px 10px;}
+  .app-header-inner{max-width:560px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;}
+  .brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:18px;letter-spacing:-.01em;}
+  .brand img{width:28px;height:28px;border-radius:8px;}
+  .main{max-width:560px;margin:0 auto;padding:16px 16px calc(100px + env(safe-area-inset-bottom));}
+  .view{display:none;}
+  .view.active{display:block;}
+  .back{background:none;border:0;color:var(--accent);font-weight:700;font-size:15px;padding:4px 0;margin:0 0 10px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;}
+  .back svg{width:18px;height:18px;}
+
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:16px;margin-bottom:14px;}
+  .section-title{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);margin:22px 2px 8px;display:flex;justify-content:space-between;align-items:center;gap:8px;}
+  .section-title button{letter-spacing:0;text-transform:none;}
+
+  /* Forms */
+  .field{margin-bottom:12px;min-width:0;}
+  label.lbl{display:block;font-size:13px;color:var(--dim);margin:0 0 6px;font-weight:600;}
+  input,select,textarea{width:100%;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;color:var(--text);font:inherit;font-size:16px;padding:11px 12px;}
+  input::placeholder,textarea::placeholder{color:#6E6279;}
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:transparent;}
+  textarea{min-height:64px;resize:vertical;}
+  .money{position:relative;}
+  .money span{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--dim);font-weight:600;pointer-events:none;}
+  .money input{padding-left:26px;}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .check{display:flex;gap:10px;align-items:center;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:11px 12px;margin-bottom:12px;cursor:pointer;font-weight:600;font-size:14px;}
+  .check input{width:20px;height:20px;margin:0;accent-color:var(--accent);flex-shrink:0;}
+  .btn{display:block;width:100%;background:var(--accent);color:var(--ink);border:0;border-radius:12px;padding:13px 16px;font-weight:800;font-size:15px;cursor:pointer;}
+  .btn:active{transform:translateY(1px);}
+  .btn.ghost{background:transparent;color:var(--text);border:1px solid var(--border);}
+  .btn.danger{background:transparent;color:var(--bad);border:1px solid rgba(255,107,107,.4);}
+  .btn.small{display:inline-block;width:auto;padding:8px 14px;font-size:14px;border-radius:10px;}
+  .btn-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;}
+  .link-btn{background:none;border:0;color:var(--accent);font-weight:700;font-size:14px;padding:6px 0;cursor:pointer;}
+  .status{font-size:13.5px;min-height:18px;margin-top:10px;}
+  .note{color:var(--dim);font-size:13px;margin-top:6px;}
+  .preview{background:var(--accent-soft);border:1px solid rgba(244,114,182,.35);color:#FBC4E0;border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:12px;}
+  .preview.over{background:rgba(255,107,107,.1);border-color:rgba(255,107,107,.4);color:#FFB0B0;}
+
+  /* Budget */
+  .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+  .tile{background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:10px 12px;min-width:0;}
+  .tile .v{font-size:19px;font-weight:800;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .tile .l{color:var(--dim);font-size:12px;font-weight:600;}
+  .tile.over .v{color:var(--bad);}
+  .bar{height:7px;border-radius:999px;background:var(--surface-2);overflow:hidden;margin-top:10px;}
+  .bar i{display:block;height:100%;background:var(--accent);border-radius:999px;}
+  .bar.over i{background:var(--bad);}
+  .bar.thin{height:5px;margin-top:8px;}
+
+  /* Rows */
+  .row{display:block;width:100%;text-align:left;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:13px 14px;margin-bottom:8px;color:var(--text);cursor:pointer;font-size:15px;}
+  .row-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;}
+  .row-title{font-weight:800;min-width:0;word-wrap:break-word;}
+  .row-meta{color:var(--dim);font-size:13px;margin-top:2px;}
+  .row-right{text-align:right;flex-shrink:0;font-weight:700;font-size:14px;}
+  .row-right small{display:block;color:var(--dim);font-weight:600;font-size:12px;}
+  .row-right.over{color:var(--bad);}
+  .pill{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:2px 8px;background:var(--accent-soft);color:var(--accent);margin-left:6px;vertical-align:2px;}
+  .empty{color:var(--dim);text-align:center;padding:24px 8px;font-size:14px;}
+
+  /* Presents */
+  .gift{display:flex;align-items:flex-start;gap:12px;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px;margin-bottom:8px;}
+  .tick{flex-shrink:0;width:26px;height:26px;border-radius:8px;border:2px solid var(--dim);background:none;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;margin-top:1px;}
+  .tick svg{width:15px;height:15px;opacity:0;}
+  .gift.bought .tick{background:var(--good);border-color:var(--good);}
+  .gift.bought .tick svg{opacity:1;}
+  .gift-main{flex:1;min-width:0;cursor:pointer;}
+  .gift-name{font-weight:700;word-wrap:break-word;}
+  .gift-meta{color:var(--dim);font-size:12.5px;margin-top:2px;display:flex;flex-wrap:wrap;gap:4px 10px;}
+  .gift-meta a{color:var(--accent);font-weight:700;text-decoration:none;}
+  .gift-price{flex-shrink:0;font-weight:800;cursor:pointer;}
+  .gift.bought .gift-price{color:var(--dim);}
+  .quick{display:grid;grid-template-columns:1fr 96px auto;gap:8px;}
+  .quick .btn{padding:0 16px;}
+
+  /* Sharing */
+  .member{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border);}
+  .member:last-of-type{border-bottom:0;}
+  .member .em{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:600;font-size:14px;}
+  .member .em small{display:block;color:var(--dim);font-weight:500;font-size:12px;}
+  .member button{background:none;border:0;font-weight:700;font-size:13.5px;cursor:pointer;padding:4px;}
+  .share-add{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:12px;}
+
+  /* Coming soon */
+  .soon{text-align:center;padding:36px 20px;}
+  .soon svg{width:56px;height:56px;color:var(--accent);margin-bottom:12px;}
+  .soon .tag{display:inline-block;font-size:11.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:4px 10px;margin-bottom:12px;}
+
+  /* Toast */
+  .toast{position:fixed;z-index:40;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));width:min(92vw,420px);background:#2E2638;border:1px solid #44394F;border-radius:12px;padding:12px 14px;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.5);}
+  .toast.error{border-color:rgba(255,107,107,.5);color:#FFC2C2;}
+
+  /* Bottom tab bar */
+  .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(20,16,26,.95);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--border);padding:6px 6px calc(6px + env(safe-area-inset-bottom));}
+  .tabbar-inner{max-width:560px;margin:0 auto;display:flex;}
+  .tab{flex:1;background:none;border:0;color:var(--dim);display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:700;padding:6px 0;cursor:pointer;}
+  .tab svg{width:23px;height:23px;}
+  .tab.active{color:var(--accent);}
+
+  /* Auth */
+  .auth{max-width:400px;margin:0 auto;padding:calc(56px + env(safe-area-inset-top)) 18px 40px;}
+  .auth .logo{width:64px;height:64px;border-radius:18px;margin-bottom:18px;}
+  .auth-links{display:flex;justify-content:center;gap:6px;margin-top:14px;color:var(--dim);font-size:14px;flex-wrap:wrap;}
+  .auth-links a{color:var(--accent);font-weight:700;cursor:pointer;}
+  .contact a{color:var(--accent);}
+  #app-screen{display:none;}
+  #reset-screen{display:none;}
+
+  .banner{background:rgba(255,107,107,.1);border:1px solid rgba(255,107,107,.4);color:#FFC2C2;border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:14px;}
+</style>
+</head>
+<body>
+
+<!-- SIGN IN -->
+<div id="auth-screen" class="auth">
+  <img src="icon-192.png" alt="" class="logo">
+  <h1 id="auth-title">Log in</h1>
+  <p class="sub">Gift lists for every occasion, with a budget for each person.</p>
+  <div class="card">
+    <div class="field"><label class="lbl" for="auth-email">Email</label><input type="email" id="auth-email" autocomplete="email"></div>
+    <div class="field"><label class="lbl" for="auth-password">Password</label><input type="password" id="auth-password" autocomplete="current-password"></div>
+    <button class="btn" id="auth-submit-btn" onclick="submitAuth()">Log in</button>
+    <div class="status" id="auth-status"></div>
+    <div class="auth-links" id="auth-toggle">Don't have an account? <a onclick="toggleAuthMode()">Sign up</a></div>
+    <div class="auth-links"><a onclick="forgotPassword()">Forgot password?</a></div>
+  </div>
+  <p class="sub" style="text-align:center;font-size:13px;">Already use another Williams Administration app? Log in with the same email and password.</p>
+  <p class="sub contact" style="text-align:center;font-size:13px;">Having any issues? Email <a href="mailto:contact@williamsadmin.co.uk">contact@williamsadmin.co.uk</a></p>
+</div>
+
+<!-- SET A NEW PASSWORD (from an emailed reset link) -->
+<div id="reset-screen" class="auth">
+  <img src="icon-192.png" alt="" class="logo">
+  <h1>Set a new password</h1>
+  <p class="sub" id="reset-email-note">Choose a new password for your account.</p>
+  <div class="card">
+    <div class="field"><label class="lbl" for="reset-new-password">New password</label><input type="password" id="reset-new-password" autocomplete="new-password"></div>
+    <div class="field"><label class="lbl" for="reset-confirm-password">Confirm new password</label><input type="password" id="reset-confirm-password" autocomplete="new-password"></div>
+    <button class="btn" id="reset-submit-btn" onclick="saveNewPassword()">Save new password</button>
+    <div class="status" id="reset-status"></div>
+    <div class="auth-links"><a onclick="cancelPasswordReset()">Cancel</a></div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app-screen">
+  <header class="app-header">
+    <div class="app-header-inner">
+      <div class="brand"><img src="icon-192.png" alt="">Gift</div>
+    </div>
+  </header>
+
+  <main class="main">
+    <div id="data-error" class="banner" hidden></div>
+
+    <!-- ALL LISTS -->
+    <section class="view active" id="view-lists">
+      <div id="lists-body"></div>
+    </section>
+
+    <!-- ONE LIST -->
+    <section class="view" id="view-list">
+      <button class="back" onclick="switchView('lists')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>Lists</button>
+      <div id="list-body"></div>
+    </section>
+
+    <!-- NEW / EDIT LIST -->
+    <section class="view" id="view-list-form">
+      <div class="card">
+        <h2 id="list-form-title">New list</h2>
+        <div class="field"><label class="lbl" for="l-name">Occasion</label><input type="text" id="l-name" placeholder="e.g. Christmas 2026, Mum's birthday" autocomplete="off"></div>
+        <div class="field"><label class="lbl" for="l-date">Date (optional)</label><input type="date" id="l-date"></div>
+        <button class="btn" id="l-save-btn" onclick="saveList()">Create list</button>
+        <div class="btn-row">
+          <button class="btn ghost" onclick="cancelListForm()">Cancel</button>
+          <button class="btn danger" id="l-delete-btn" onclick="deleteList()" hidden>Delete list</button>
+        </div>
+        <div class="status" id="l-status"></div>
+      </div>
+    </section>
+
+    <!-- ONE PERSON -->
+    <section class="view" id="view-person">
+      <button class="back" id="person-back" onclick="switchView('list')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg><span>List</span></button>
+      <div id="person-body"></div>
+    </section>
+
+    <!-- NEW / EDIT PERSON -->
+    <section class="view" id="view-person-form">
+      <div class="card">
+        <h2 id="person-form-title">Add a person</h2>
+        <div class="field"><label class="lbl" for="p-name">Name</label><input type="text" id="p-name" placeholder="e.g. Mum" autocomplete="off"></div>
+        <div class="field"><label class="lbl" for="p-budget">Budget (optional)</label><div class="money"><span>£</span><input type="number" id="p-budget" inputmode="decimal" min="0" step="0.01" placeholder="0.00"></div></div>
+        <div class="field"><label class="lbl" for="p-notes">Notes (optional)</label><textarea id="p-notes" placeholder="Sizes, likes, things they already have…"></textarea></div>
+        <button class="btn" id="p-save-btn" onclick="savePerson()">Add person</button>
+        <div class="btn-row">
+          <button class="btn ghost" onclick="cancelPersonForm()">Cancel</button>
+          <button class="btn danger" id="p-delete-btn" onclick="deletePerson()" hidden>Remove</button>
+        </div>
+        <div class="status" id="p-status"></div>
+      </div>
+    </section>
+
+    <!-- NEW / EDIT PRESENT -->
+    <section class="view" id="view-item-form">
+      <div class="card">
+        <h2 id="item-form-title">Add a present</h2>
+        <div class="field"><label class="lbl" for="g-name">Present</label><input type="text" id="g-name" placeholder="e.g. Slippers" autocomplete="off"></div>
+        <div class="field"><label class="lbl" for="g-price">Price</label><div class="money"><span>£</span><input type="number" id="g-price" inputmode="decimal" min="0" step="0.01" placeholder="0.00" oninput="updateItemPreview()"></div></div>
+        <div id="g-preview" class="preview" hidden></div>
+        <label class="check"><input type="checkbox" id="g-bought">Bought</label>
+        <div class="field"><label class="lbl" for="g-link">Link (optional)</label><input type="url" id="g-link" placeholder="https://…" autocomplete="off"></div>
+        <div class="field"><label class="lbl" for="g-notes">Notes (optional)</label><textarea id="g-notes" placeholder="Size, colour, where to buy…"></textarea></div>
+        <button class="btn" id="g-save-btn" onclick="saveItem()">Add present</button>
+        <div class="btn-row">
+          <button class="btn ghost" onclick="cancelItemForm()">Cancel</button>
+          <button class="btn danger" id="g-delete-btn" onclick="deleteItem()" hidden>Delete</button>
+        </div>
+        <div class="status" id="g-status"></div>
+      </div>
+    </section>
+
+    <!-- CALENDAR (later update) -->
+    <section class="view" id="view-calendar">
+      <div class="card soon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="17" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><path d="M7.5 13.5h.01M12 13.5h.01M16.5 13.5h.01M7.5 17.5h.01M12 17.5h.01"/></svg>
+        <div><span class="tag">Coming soon</span></div>
+        <h2>Calendar</h2>
+        <p class="sub" style="margin:0;">Coming in a later update.</p>
+      </div>
+    </section>
+
+    <!-- ACCOUNT -->
+    <section class="view" id="view-account">
+      <div class="card">
+        <h2>Account</h2>
+        <p class="sub" id="a-email"></p>
+        <div class="field"><label class="lbl" for="a-new-password">New password</label><input type="password" id="a-new-password" autocomplete="new-password"></div>
+        <div class="field"><label class="lbl" for="a-confirm-password">Confirm new password</label><input type="password" id="a-confirm-password" autocomplete="new-password"></div>
+        <button class="btn ghost" onclick="changePassword()">Change password</button>
+        <div class="status" id="a-password-status"></div>
+      </div>
+      <button class="btn ghost" id="install-btn" style="margin-bottom:14px;" hidden>Install app</button>
+      <button class="btn ghost" onclick="logout()" style="margin-bottom:14px;">Log out</button>
+      <div class="card">
+        <h2>Delete gift data</h2>
+        <p class="sub">Deletes every list you made, with its people and presents, including for anyone you shared them with. Lists others shared with you aren't touched. Your login stays.</p>
+        <button class="btn danger" onclick="deleteAllData()">Delete all my lists</button>
+        <div class="status" id="a-delete-status"></div>
+      </div>
+      <p class="sub contact" style="text-align:center;font-size:13px;">Having any issues? Email <a href="mailto:contact@williamsadmin.co.uk">contact@williamsadmin.co.uk</a></p>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <nav class="tabbar" aria-label="Sections">
+    <div class="tabbar-inner">
+      <button class="tab active" data-view="lists" onclick="switchView('lists')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="10" width="17" height="11" rx="2"/><rect x="2.5" y="6.5" width="19" height="4" rx="1.5"/><path d="M12 6.5V21"/><path d="M12 6.5C10 3 6.5 2.5 6.5 4.8 6.5 6.5 10 6.5 12 6.5zM12 6.5c2-3.5 5.5-4 5.5-1.7 0 1.7-3.5 1.7-5.5 1.7z"/></svg>
+        Lists
+      </button>
+      <button class="tab" data-view="calendar" onclick="switchView('calendar')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="17" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg>
+        Calendar
+      </button>
+      <button class="tab" data-view="account" onclick="switchView('account')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+        Account
+      </button>
+    </div>
+  </nav>
+</div>
+
+<script>
+// ---------- SUPABASE ----------
+const SUPABASE_URL = 'https://hiaqlvjsbxhiqgxkyclt.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_Yge5Ho0X4NPg6UK4aEfcgw_XJhN3Mpa';
+
+// Read before createClient: Supabase strips the token hash from the URL
+// once it has turned it into a session.
+let inPasswordRecovery = /(^#|&)type=recovery(&|$)/.test(window.location.hash);
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+// Only DOM work in here -- calling other sb.auth methods inside this
+// callback can deadlock supabase-js.
+sb.auth.onAuthStateChange((event, session) => {
+  if(event === 'PASSWORD_RECOVERY' && session && session.user){
+    inPasswordRecovery = true;
+    showResetScreen(session.user);
+  }
+});
+
+// ---------- STATE ----------
+const APP_URL = 'https://gift.williamsadmin.co.uk';
+let currentUser = null;
+let isSignup = false;
+let lists = [], members = [], people = [], items = [];
+let currentView = 'lists';
+let currentListId = null;
+let currentPersonId = null;
+let editingListId = null;
+let editingPersonId = null;
+let editingItemId = null;
+
+// ---------- HELPERS ----------
+function escapeHtml(s){
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function val(id){ return document.getElementById(id).value; }
+function myEmail(){ return ((currentUser && currentUser.email) || '').toLowerCase(); }
+function todayStr(){
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function dayNum(s){ return Math.round(Date.parse(s + 'T00:00:00Z') / 86400000); }
+function daysUntil(s){ return dayNum(s) - dayNum(todayStr()); }
+function fmtDate(s){
+  const d = new Date(s + 'T00:00:00Z');
+  const part = o => d.toLocaleDateString('en-GB', { ...o, timeZone: 'UTC' });
+  const year = s.slice(0, 4) !== todayStr().slice(0, 4) ? ' ' + s.slice(0, 4) : '';
+  return `${part({ weekday: 'short' })} ${d.getUTCDate()} ${part({ month: 'short' })}${year}`;
+}
+function plural(n, word, many){ return `${n} ${n === 1 ? word : (many || word + 's')}`; }
+function round2(n){ return Math.round((n + Number.EPSILON) * 100) / 100; }
+// Whole pounds without pence (£50), anything else to the penny (£24.99).
+function money(n){
+  const v = round2(Math.abs(n));
+  const s = Number.isInteger(v) ? v.toLocaleString('en-GB') : v.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return (n < 0 ? '-£' : '£') + s;
+}
+function numOrNull(id){
+  const raw = val(id).trim();
+  if(raw === '') return null;
+  const n = Number(raw);
+  return Number.isFinite(n) ? round2(n) : NaN;
+}
+function whenText(date){
+  if(!date) return '';
+  const d = daysUntil(date);
+  const when = d === 0 ? 'today' : d === 1 ? 'tomorrow' : d > 1 ? `in ${d} days` : d === -1 ? 'yesterday' : `${-d} days ago`;
+  return `${fmtDate(date)} · ${when}`;
+}
+function safeLink(url){
+  const u = (url || '').trim();
+  if(!u) return '';
+  return /^https?:\/\//i.test(u) ? u : 'https://' + u;
+}
+function linkLabel(url){
+  try{ return new URL(safeLink(url)).hostname.replace(/^www\./, ''); } catch(e){ return 'Link'; }
+}
+
+// Browsers report an unreachable server as "Load failed" (Safari) or
+// "Failed to fetch" (Chrome); say what that actually means.
+const NETWORK_ERROR_MSG = "Couldn't reach the server. Check your internet connection and try again. A security app or VPN (such as McAfee) can also block it.";
+function friendlyError(msg){
+  return /load failed|failed to fetch|networkerror|network request failed|fetch failed/i.test(msg || '') ? NETWORK_ERROR_MSG : msg;
+}
+function setStatus(id, msg, isError){
+  const el = document.getElementById(id);
+  if(!el) return;
+  el.textContent = isError ? friendlyError(msg) : msg;
+  el.style.color = isError ? 'var(--bad)' : 'var(--good)';
+}
+let toastTimer = null;
+function showToast(msg, isError){
+  const t = document.getElementById('toast');
+  t.textContent = isError ? friendlyError(msg) : msg;
+  t.classList.toggle('error', !!isError);
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, isError ? 7000 : 3500);
+}
+
+// ---------- BUDGET MATHS ----------
+// Every present's price comes off its person's budget, bought or not.
+function personStats(personId){
+  const p = people.find(x => x.id === personId);
+  const gifts = items.filter(i => i.person_id === personId);
+  const spent = round2(gifts.reduce((s, i) => s + (Number(i.price) || 0), 0));
+  const budget = p && p.budget != null ? Number(p.budget) : null;
+  return {
+    budget, spent, count: gifts.length,
+    bought: gifts.filter(i => i.bought).length,
+    left: budget == null ? null : round2(budget - spent)
+  };
+}
+// A list's budget is its people's budgets added up; its spending counts
+// every present, so presents for people with no budget still show in Spent.
+function listStats(listId){
+  const ps = people.filter(p => p.list_id === listId);
+  const gifts = items.filter(i => i.list_id === listId);
+  const budgeted = ps.filter(p => p.budget != null);
+  const budget = budgeted.length ? round2(budgeted.reduce((s, p) => s + Number(p.budget), 0)) : null;
+  const spent = round2(gifts.reduce((s, i) => s + (Number(i.price) || 0), 0));
+  return {
+    people: ps.length, budget, spent, count: gifts.length,
+    bought: gifts.filter(i => i.bought).length,
+    left: budget == null ? null : round2(budget - spent)
+  };
+}
+function barHtml(spent, budget, thin){
+  if(budget == null) return '';
+  const pct = budget > 0 ? Math.min(100, spent / budget * 100) : (spent > 0 ? 100 : 0);
+  return `<div class="bar${thin ? ' thin' : ''}${spent > budget ? ' over' : ''}"><i style="width:${pct}%"></i></div>`;
+}
+function tilesHtml(st){
+  const over = st.left != null && st.left < 0;
+  return `<div class="tiles">
+    <div class="tile"><div class="v">${st.budget == null ? '—' : money(st.budget)}</div><div class="l">Budget</div></div>
+    <div class="tile"><div class="v">${money(st.spent)}</div><div class="l">Spent</div></div>
+    <div class="tile${over ? ' over' : ''}"><div class="v">${st.left == null ? '—' : money(Math.abs(st.left))}</div><div class="l">${over ? 'Over budget' : 'Left'}</div></div>
+  </div>${barHtml(st.spent, st.budget)}`;
+}
+
+// ---------- NAVIGATION ----------
+const TAB_FOR_VIEW = { 'list': 'lists', 'list-form': 'lists', 'person': 'lists', 'person-form': 'lists', 'item-form': 'lists' };
+function switchView(view){
+  currentView = view;
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + view));
+  const tab = TAB_FOR_VIEW[view] || view;
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === tab));
+  renderCurrentView();
+  window.scrollTo(0, 0);
+}
+function renderCurrentView(){
+  if(currentView === 'lists') renderLists();
+  if(currentView === 'list') renderList();
+  if(currentView === 'person') renderPerson();
+  if(currentView === 'account') document.getElementById('a-email').textContent = `Logged in as ${currentUser.email}`;
+}
+function currentList(){ return lists.find(l => l.id === currentListId) || null; }
+function currentPerson(){ return people.find(p => p.id === currentPersonId) || null; }
+function isOwner(list){ return list && list.owner_id === currentUser.id; }
+function openList(id){ currentListId = id; switchView('list'); }
+function openPerson(id){ currentPersonId = id; switchView('person'); }
+
+// ---------- ALL LISTS ----------
+// Upcoming dates first (soonest at the top), then lists with no date, then
+// ones whose date has passed (most recent first).
+function sortLists(a, b){
+  const rank = l => !l.occasion_date ? 1 : daysUntil(l.occasion_date) >= 0 ? 0 : 2;
+  const ra = rank(a), rb = rank(b);
+  if(ra !== rb) return ra - rb;
+  if(ra === 0) return a.occasion_date.localeCompare(b.occasion_date);
+  if(ra === 2) return b.occasion_date.localeCompare(a.occasion_date);
+  return String(a.created_at).localeCompare(String(b.created_at));
+}
+function listRowHtml(l){
+  const st = listStats(l.id);
+  const shared = members.some(m => m.list_id === l.id);
+  const bits = [plural(st.people, 'person', 'people'), plural(st.count, 'present')];
+  const over = st.left != null && st.left < 0;
+  const right = st.budget == null
+    ? `${money(st.spent)}<small>spent</small>`
+    : `${money(Math.abs(st.left))}<small>${over ? 'over' : 'left of ' + money(st.budget)}</small>`;
+  return `<button class="row" onclick="openList('${l.id}')">
+    <div class="row-top">
+      <div style="min-width:0;">
+        <div class="row-title">${escapeHtml(l.name)}${!isOwner(l) ? '<span class="pill">Shared with you</span>' : shared ? '<span class="pill">Shared</span>' : ''}</div>
+        <div class="row-meta">${l.occasion_date ? escapeHtml(whenText(l.occasion_date)) + '<br>' : ''}${bits.join(' · ')}</div>
+      </div>
+      <div class="row-right${over ? ' over' : ''}">${right}</div>
+    </div>
+    ${barHtml(st.spent, st.budget, true)}
+  </button>`;
+}
+function renderLists(){
+  const mine = lists.filter(isOwner).sort(sortLists);
+  const theirs = lists.filter(l => !isOwner(l)).sort(sortLists);
+  let html = `<div class="section-title" style="margin-top:4px;">Your lists <button class="btn small" onclick="startNewList()">+ New list</button></div>`;
+  html += mine.length ? mine.map(listRowHtml).join('')
+    : `<div class="card empty">No lists yet. Make one for each occasion, e.g. Christmas 2026 or Mum's birthday.<br><br><button class="btn small" onclick="startNewList()">Create your first list</button></div>`;
+  if(theirs.length){
+    html += `<div class="section-title">Shared with you</div>` + theirs.map(listRowHtml).join('');
+  }
+  document.getElementById('lists-body').innerHTML = html;
+}
+
+// ---------- ONE LIST ----------
+function renderList(){
+  const l = currentList();
+  if(!l){ switchView('lists'); return; }
+  const st = listStats(l.id);
+  const ps = people.filter(p => p.list_id === l.id).sort((a, b) => a.name.localeCompare(b.name));
+  let html = `<h1>${escapeHtml(l.name)}</h1>
+    <p class="sub">${l.occasion_date ? escapeHtml(whenText(l.occasion_date)) : 'No date set'}${!isOwner(l) ? ` · shared by ${escapeHtml(l.owner_email || 'someone')}` : ''}</p>
+    <div class="card">${tilesHtml(st)}
+      <div class="note">${plural(st.count, 'present')}, ${st.bought} bought.${st.people && st.budget == null ? ' Give people a budget to see what’s left.' : ''}</div>
+    </div>
+    <div class="section-title">People <button class="btn small" onclick="startNewPerson()">+ Add person</button></div>`;
+  html += ps.length ? ps.map(personRowHtml).join('')
+    : `<div class="card empty">Nobody on this list yet. Add the people you're buying for.</div>`;
+  html += sharingHtml(l);
+  if(isOwner(l)) html += `<button class="btn ghost" style="margin-top:6px;" onclick="editList('${l.id}')">Edit or delete list</button>`;
+  document.getElementById('list-body').innerHTML = html;
+}
+function personRowHtml(p){
+  const st = personStats(p.id);
+  const over = st.left != null && st.left < 0;
+  const right = st.budget == null
+    ? `${money(st.spent)}<small>no budget</small>`
+    : `${money(Math.abs(st.left))}<small>${over ? 'over' : 'left of ' + money(st.budget)}</small>`;
+  const meta = st.count ? `${plural(st.count, 'present')} · ${st.bought} bought` : 'No presents yet';
+  return `<button class="row" onclick="openPerson('${p.id}')">
+    <div class="row-top">
+      <div style="min-width:0;"><div class="row-title">${escapeHtml(p.name)}</div><div class="row-meta">${meta}</div></div>
+      <div class="row-right${over ? ' over' : ''}">${right}</div>
+    </div>
+    ${barHtml(st.spent, st.budget, true)}
+  </button>`;
+}
+
+// ---------- SHARING ----------
+function sharingHtml(l){
+  const ms = members.filter(m => m.list_id === l.id).sort((a, b) => a.email.localeCompare(b.email));
+  if(!isOwner(l)){
+    const others = ms.filter(m => m.email !== myEmail());
+    return `<div class="section-title">Sharing</div>
+      <div class="card">
+        <p class="sub" style="margin-bottom:8px;">${escapeHtml(l.owner_email || 'The owner')} shared this list with you${others.length ? ` and ${plural(others.length, 'other')}` : ''}. You can add and change people and presents.</p>
+        <button class="btn danger" onclick="leaveList()">Leave this list</button>
+      </div>`;
+  }
+  return `<div class="section-title">Sharing</div>
+    <div class="card">
+      <p class="sub" style="margin-bottom:${ms.length ? 4 : 0}px;">${ms.length
+        ? 'Shared with:'
+        : 'Only you can see this list. Share it with family or friends by email, and they can add people and presents too.'}</p>
+      ${ms.map(m => `<div class="member">
+        <div class="em">${escapeHtml(m.email)}</div>
+        <button style="color:var(--accent);" onclick="inviteMember('${m.id}')">Invite</button>
+        <button style="color:var(--bad);" onclick="removeMember('${m.id}')">Remove</button>
+      </div>`).join('')}
+      <div class="share-add">
+        <input type="email" id="share-email" placeholder="Their email" autocomplete="off">
+        <button class="btn small" onclick="addMember()">Share</button>
+      </div>
+      <div class="note">They'll see this list when they log in to Gift with that email (they can sign up with it if they're new). Anyone it's shared with can add, change and remove people and presents.</div>
+      <div class="status" id="share-status"></div>
+    </div>`;
+}
+async function addMember(){
+  const l = currentList();
+  const email = val('share-email').trim().toLowerCase();
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ setStatus('share-status', 'Enter a valid email address.', true); return; }
+  if(email === myEmail()){ setStatus('share-status', "That's your own email.", true); return; }
+  if(members.some(m => m.list_id === l.id && m.email === email)){ setStatus('share-status', 'Already shared with them.', true); return; }
+  setStatus('share-status', 'Sharing…', false);
+  const { error } = await sb.from('gift_list_members').insert({ list_id: l.id, email });
+  if(error){ setStatus('share-status', error.message, true); return; }
+  await loadData();
+  renderList();
+  setStatus('share-status', `Shared with ${email}. Tap Invite to send them the link.`, false);
+}
+async function removeMember(id){
+  const m = members.find(x => x.id === id);
+  if(!m || !confirm(`Stop sharing this list with ${m.email}?`)) return;
+  const { error } = await sb.from('gift_list_members').delete().eq('id', id);
+  if(error){ showToast(error.message, true); return; }
+  await loadData();
+  renderList();
+}
+// Opens the phone's share sheet (or an email) with the link and what to do.
+async function inviteMember(id){
+  const m = members.find(x => x.id === id);
+  const l = currentList();
+  if(!m || !l) return;
+  const text = `I've shared my "${l.name}" gift list with you. Open ${APP_URL} and log in or sign up with ${m.email} to see it.`;
+  if(navigator.share){
+    try{ await navigator.share({ title: 'Gift list', text }); } catch(e){}
+    return;
+  }
+  window.location.href = `mailto:${encodeURIComponent(m.email)}?subject=${encodeURIComponent('Gift list: ' + l.name)}&body=${encodeURIComponent(text)}`;
+}
+async function leaveList(){
+  const l = currentList();
+  const mine = members.find(m => m.list_id === l.id && m.email === myEmail());
+  if(!mine || !confirm(`Leave "${l.name}"? You won't see it any more unless it's shared with you again.`)) return;
+  const { error } = await sb.from('gift_list_members').delete().eq('id', mine.id);
+  if(error){ showToast(error.message, true); return; }
+  await loadData();
+  switchView('lists');
+  showToast(`You've left ${l.name}.`);
+}
+
+// ---------- NEW / EDIT LIST ----------
+function startNewList(){
+  editingListId = null;
+  document.getElementById('list-form-title').textContent = 'New list';
+  document.getElementById('l-save-btn').textContent = 'Create list';
+  document.getElementById('l-delete-btn').hidden = true;
+  document.getElementById('l-name').value = '';
+  document.getElementById('l-date').value = '';
+  setStatus('l-status', '', false);
+  switchView('list-form');
+  document.getElementById('l-name').focus();
+}
+function editList(id){
+  const l = lists.find(x => x.id === id);
+  if(!l) return;
+  editingListId = id;
+  document.getElementById('list-form-title').textContent = 'Edit list';
+  document.getElementById('l-save-btn').textContent = 'Save changes';
+  document.getElementById('l-delete-btn').hidden = false;
+  document.getElementById('l-name').value = l.name;
+  document.getElementById('l-date').value = l.occasion_date || '';
+  setStatus('l-status', '', false);
+  switchView('list-form');
+}
+function cancelListForm(){ switchView(editingListId ? 'list' : 'lists'); }
+async function saveList(){
+  const name = val('l-name').trim();
+  if(!name){ setStatus('l-status', 'Give the list a name.', true); return; }
+  const row = { name, occasion_date: val('l-date') || null };
+  setStatus('l-status', 'Saving…', false);
+  if(editingListId){
+    const { error } = await sb.from('gift_lists').update(row).eq('id', editingListId);
+    if(error){ setStatus('l-status', error.message, true); return; }
+    await loadData();
+    switchView('list');
+    return;
+  }
+  const { data, error } = await sb.from('gift_lists').insert({ ...row, owner_id: currentUser.id, owner_email: myEmail() }).select().single();
+  if(error){ setStatus('l-status', error.message, true); return; }
+  await loadData();
+  currentListId = data.id;
+  switchView('list');
+}
+async function deleteList(){
+  const l = lists.find(x => x.id === editingListId);
+  if(!l) return;
+  const st = listStats(l.id);
+  if(!confirm(`Delete "${l.name}"${st.people ? `, its ${plural(st.people, 'person', 'people')} and ${plural(st.count, 'present')}` : ''}? Anyone it's shared with loses it too. This cannot be undone.`)) return;
+  const { error } = await sb.from('gift_lists').delete().eq('id', l.id);
+  if(error){ setStatus('l-status', error.message, true); return; }
+  await loadData();
+  switchView('lists');
+  showToast(`${l.name} deleted.`);
+}
+
+// ---------- ONE PERSON ----------
+function renderPerson(){
+  const p = currentPerson();
+  const l = currentList();
+  if(!p || !l){ switchView(l ? 'list' : 'lists'); return; }
+  document.querySelector('#person-back span').textContent = l.name;
+  const st = personStats(p.id);
+  const gifts = items.filter(i => i.person_id === p.id)
+    .sort((a, b) => (a.bought - b.bought) || String(a.created_at).localeCompare(String(b.created_at)));
+  let html = `<h1>${escapeHtml(p.name)}</h1>
+    ${p.notes ? `<p class="sub" style="white-space:pre-wrap;">${escapeHtml(p.notes)}</p>` : '<div style="height:10px"></div>'}
+    <div class="card">${tilesHtml(st)}
+      ${st.budget == null ? '<div class="note">No budget set. <button class="link-btn" style="padding:0;font-size:13px;" onclick="editPerson()">Add one</button></div>' : ''}
+    </div>
+    <div class="section-title">Presents</div>
+    <div class="card" style="padding:12px;">
+      <div class="quick">
+        <input type="text" id="quick-gift" placeholder="Add a present…" autocomplete="off">
+        <div class="money"><span>£</span><input type="number" id="quick-price" inputmode="decimal" min="0" step="0.01" placeholder="Price"></div>
+        <button class="btn" onclick="quickAddItem()">Add</button>
+      </div>
+      <div class="note" id="quick-note">${st.left == null ? '' : st.left < 0 ? `${money(-st.left)} over budget.` : `${money(st.left)} left to spend.`} <button class="link-btn" style="padding:0;font-size:13px;" onclick="startNewItem()">More details</button></div>
+    </div>`;
+  html += gifts.length ? gifts.map(giftHtml).join('') : `<div class="empty">No presents yet.</div>`;
+  html += `<button class="btn ghost" style="margin-top:14px;" onclick="editPerson()">Edit ${escapeHtml(p.name)}</button>`;
+  document.getElementById('person-body').innerHTML = html;
+  ['quick-gift', 'quick-price'].forEach(id => document.getElementById(id).addEventListener('keydown', e => { if(e.key === 'Enter') quickAddItem(); }));
+}
+function giftHtml(g){
+  const meta = [];
+  if(g.link) meta.push(`<a href="${escapeHtml(safeLink(g.link))}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${escapeHtml(linkLabel(g.link))} ↗</a>`);
+  if(g.notes) meta.push(`<span>${escapeHtml(g.notes.split('\n')[0])}</span>`);
+  return `<div class="gift${g.bought ? ' bought' : ''}">
+    <button class="tick" onclick="toggleBought('${g.id}')" aria-label="${g.bought ? 'Mark as not bought' : 'Mark as bought'}"><svg viewBox="0 0 24 24" fill="none" stroke="#14101A" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></button>
+    <div class="gift-main" onclick="editItem('${g.id}')">
+      <div class="gift-name">${escapeHtml(g.name)}</div>
+      <div class="gift-meta">${g.bought ? '<span>Bought</span>' : ''}${meta.join('')}</div>
+    </div>
+    <div class="gift-price" onclick="editItem('${g.id}')">${g.price != null ? money(Number(g.price)) : '—'}</div>
+  </div>`;
+}
+async function quickAddItem(){
+  const p = currentPerson();
+  const name = val('quick-gift').trim();
+  if(!name){ document.getElementById('quick-gift').focus(); return; }
+  const price = numOrNull('quick-price');
+  if(Number.isNaN(price) || (price != null && price < 0)){ showToast('Enter the price as a number, e.g. 24.99.', true); return; }
+  const { error } = await sb.from('gift_items').insert({ list_id: p.list_id, person_id: p.id, name, price });
+  if(error){ showToast(error.message, true); return; }
+  await loadData();
+  renderPerson();
+  document.getElementById('quick-gift').focus();
+}
+async function toggleBought(id){
+  const g = items.find(i => i.id === id);
+  if(!g) return;
+  g.bought = !g.bought;
+  renderPerson();
+  const { error } = await sb.from('gift_items').update({ bought: g.bought }).eq('id', id);
+  if(error){ g.bought = !g.bought; renderPerson(); showToast(`Couldn't save that: ${error.message}`, true); }
+}
+
+// ---------- NEW / EDIT PERSON ----------
+function startNewPerson(){
+  editingPersonId = null;
+  document.getElementById('person-form-title').textContent = 'Add a person';
+  document.getElementById('p-save-btn').textContent = 'Add person';
+  document.getElementById('p-delete-btn').hidden = true;
+  ['p-name', 'p-budget', 'p-notes'].forEach(id => document.getElementById(id).value = '');
+  setStatus('p-status', '', false);
+  switchView('person-form');
+  document.getElementById('p-name').focus();
+}
+function editPerson(){
+  const p = currentPerson();
+  if(!p) return;
+  editingPersonId = p.id;
+  document.getElementById('person-form-title').textContent = `Edit ${p.name}`;
+  document.getElementById('p-save-btn').textContent = 'Save changes';
+  document.getElementById('p-delete-btn').hidden = false;
+  document.getElementById('p-name').value = p.name;
+  document.getElementById('p-budget').value = p.budget != null ? p.budget : '';
+  document.getElementById('p-notes').value = p.notes || '';
+  setStatus('p-status', '', false);
+  switchView('person-form');
+}
+function cancelPersonForm(){ switchView(editingPersonId ? 'person' : 'list'); }
+async function savePerson(){
+  const name = val('p-name').trim();
+  if(!name){ setStatus('p-status', 'Enter their name.', true); return; }
+  const budget = numOrNull('p-budget');
+  if(Number.isNaN(budget) || (budget != null && budget < 0)){ setStatus('p-status', 'Enter the budget as a number, e.g. 50.', true); return; }
+  const row = { name, budget, notes: val('p-notes').trim() || null };
+  setStatus('p-status', 'Saving…', false);
+  if(editingPersonId){
+    const { error } = await sb.from('gift_people').update(row).eq('id', editingPersonId);
+    if(error){ setStatus('p-status', error.message, true); return; }
+    await loadData();
+    switchView('person');
+    return;
+  }
+  const { data, error } = await sb.from('gift_people').insert({ ...row, list_id: currentListId }).select().single();
+  if(error){ setStatus('p-status', error.message, true); return; }
+  await loadData();
+  currentPersonId = data.id;
+  switchView('person');
+}
+async function deletePerson(){
+  const p = people.find(x => x.id === editingPersonId);
+  if(!p) return;
+  const n = items.filter(i => i.person_id === p.id).length;
+  if(!confirm(`Remove ${p.name} from this list${n ? `, with their ${plural(n, 'present')}` : ''}? This cannot be undone.`)) return;
+  const { error } = await sb.from('gift_people').delete().eq('id', p.id);
+  if(error){ setStatus('p-status', error.message, true); return; }
+  await loadData();
+  switchView('list');
+  showToast(`${p.name} removed.`);
+}
+
+// ---------- NEW / EDIT PRESENT ----------
+function fillItemForm(g){
+  document.getElementById('g-name').value = g ? g.name : (val('quick-gift') || '');
+  document.getElementById('g-price').value = g ? (g.price != null ? g.price : '') : (val('quick-price') || '');
+  document.getElementById('g-bought').checked = !!(g && g.bought);
+  document.getElementById('g-link').value = g ? (g.link || '') : '';
+  document.getElementById('g-notes').value = g ? (g.notes || '') : '';
+  setStatus('g-status', '', false);
+}
+function startNewItem(){
+  editingItemId = null;
+  document.getElementById('item-form-title').textContent = `Add a present for ${currentPerson().name}`;
+  document.getElementById('g-save-btn').textContent = 'Add present';
+  document.getElementById('g-delete-btn').hidden = true;
+  fillItemForm(null);
+  switchView('item-form');
+  updateItemPreview();
+  if(!val('g-name')) document.getElementById('g-name').focus();
+}
+function editItem(id){
+  const g = items.find(i => i.id === id);
+  if(!g) return;
+  editingItemId = id;
+  document.getElementById('item-form-title').textContent = 'Edit present';
+  document.getElementById('g-save-btn').textContent = 'Save changes';
+  document.getElementById('g-delete-btn').hidden = false;
+  fillItemForm(g);
+  switchView('item-form');
+  updateItemPreview();
+}
+function cancelItemForm(){ switchView('person'); }
+// What's left of the person's budget once this price is counted.
+function updateItemPreview(){
+  const el = document.getElementById('g-preview');
+  const p = currentPerson();
+  const st = p ? personStats(p.id) : null;
+  const price = numOrNull('g-price');
+  if(!st || st.budget == null || price == null || Number.isNaN(price)){ el.hidden = true; return; }
+  const was = editingItemId ? Number(items.find(i => i.id === editingItemId).price) || 0 : 0;
+  const left = round2(st.left + was - price);
+  el.hidden = false;
+  el.classList.toggle('over', left < 0);
+  el.textContent = left < 0
+    ? `This takes ${p.name} ${money(-left)} over their ${money(st.budget)} budget.`
+    : `This leaves ${money(left)} of ${p.name}'s ${money(st.budget)} budget.`;
+}
+async function saveItem(){
+  const name = val('g-name').trim();
+  if(!name){ setStatus('g-status', 'Say what the present is.', true); return; }
+  const price = numOrNull('g-price');
+  if(Number.isNaN(price) || (price != null && price < 0)){ setStatus('g-status', 'Enter the price as a number, e.g. 24.99.', true); return; }
+  const row = { name, price, bought: document.getElementById('g-bought').checked, link: val('g-link').trim() || null, notes: val('g-notes').trim() || null };
+  setStatus('g-status', 'Saving…', false);
+  const p = currentPerson();
+  const { error } = editingItemId
+    ? await sb.from('gift_items').update(row).eq('id', editingItemId)
+    : await sb.from('gift_items').insert({ ...row, list_id: p.list_id, person_id: p.id });
+  if(error){ setStatus('g-status', error.message, true); return; }
+  await loadData();
+  switchView('person');
+}
+async function deleteItem(){
+  const g = items.find(i => i.id === editingItemId);
+  if(!g || !confirm(`Delete ${g.name}?`)) return;
+  const { error } = await sb.from('gift_items').delete().eq('id', g.id);
+  if(error){ setStatus('g-status', error.message, true); return; }
+  await loadData();
+  switchView('person');
+}
+
+// ---------- DATA ----------
+// Row level security only returns lists you made or that are shared with
+// you (and their people, presents and sharing), so no owner filter here.
+async function loadData(){
+  const [lRes, mRes, pRes, iRes] = await Promise.all([
+    sb.from('gift_lists').select('*').order('created_at', { ascending: true }),
+    sb.from('gift_list_members').select('*').order('created_at', { ascending: true }),
+    sb.from('gift_people').select('*').order('created_at', { ascending: true }),
+    sb.from('gift_items').select('*').order('created_at', { ascending: true })
+  ]);
+  const err = lRes.error || mRes.error || pRes.error || iRes.error;
+  const banner = document.getElementById('data-error');
+  banner.hidden = !err;
+  if(err){
+    banner.textContent = /does not exist|schema cache/i.test(err.message)
+      ? `The gift tables aren't set up in the database yet. Run db-setup.sql in the Supabase SQL editor, then refresh. (${err.message})`
+      : `Couldn't load your lists: ${friendlyError(err.message)}`;
+    return;
+  }
+  lists = lRes.data || [];
+  members = mRes.data || [];
+  people = pRes.data || [];
+  items = iRes.data || [];
+}
+
+async function deleteAllData(){
+  const mine = lists.filter(isOwner);
+  if(!mine.length){ setStatus('a-delete-status', "You haven't made any lists.", false); return; }
+  if(!confirm(`Delete all ${plural(mine.length, 'list')} you made, with every person and present on them? Anyone you shared them with loses them too. This cannot be undone.`)) return;
+  if(!confirm('Really sure? There is no way to get them back.')) return;
+  const { error } = await sb.from('gift_lists').delete().eq('owner_id', currentUser.id);
+  if(error){ setStatus('a-delete-status', error.message, true); return; }
+  await loadData();
+  setStatus('a-delete-status', 'Your lists have been deleted.', false);
+}
+
+// ---------- AUTH ----------
+function toggleAuthMode(){
+  isSignup = !isSignup;
+  document.getElementById('auth-title').textContent = isSignup ? 'Sign up' : 'Log in';
+  document.getElementById('auth-submit-btn').textContent = isSignup ? 'Sign up' : 'Log in';
+  document.getElementById('auth-toggle').innerHTML = isSignup
+    ? 'Already have an account? <a onclick="toggleAuthMode()">Log in</a>'
+    : "Don't have an account? <a onclick=\"toggleAuthMode()\">Sign up</a>";
+  document.getElementById('auth-status').textContent = '';
+}
+
+async function submitAuth(){
+  const email = val('auth-email').trim().toLowerCase();
+  const password = val('auth-password');
+  if(!email || !password){ setStatus('auth-status', 'Enter both an email and a password.', true); return; }
+  setStatus('auth-status', isSignup ? 'Signing up…' : 'Logging in…', false);
+  document.getElementById('auth-status').style.color = 'var(--dim)';
+  const result = isSignup
+    ? await sb.auth.signUp({ email, password, options: { emailRedirectTo: window.location.href.split('#')[0] } })
+    : await sb.auth.signInWithPassword({ email, password });
+  if(result.error){ setStatus('auth-status', result.error.message, true); return; }
+  if(isSignup && !result.data.session){
+    setStatus('auth-status', 'Account created. Check your email to confirm, then log in.', false);
+    return;
+  }
+  await onLoggedIn(result.data.session.user);
+}
+
+async function forgotPassword(){
+  const email = val('auth-email').trim().toLowerCase();
+  if(!email){
+    setStatus('auth-status', 'Enter your email above first, then tap "Forgot password?".', true);
+    document.getElementById('auth-email').focus();
+    return;
+  }
+  setStatus('auth-status', 'Sending reset link…', false);
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.href.split('#')[0] });
+  if(error){ setStatus('auth-status', error.message, true); return; }
+  setStatus('auth-status', `If an account exists for ${email}, a reset link is on its way. Check your inbox (and spam folder).`, false);
+}
+
+async function onLoggedIn(user){
+  currentUser = user;
+  document.getElementById('auth-screen').style.display = 'none';
+  document.getElementById('reset-screen').style.display = 'none';
+  document.getElementById('app-screen').style.display = 'block';
+  currentListId = null; currentPersonId = null;
+  await loadData();
+  switchView('lists');
+}
+
+async function checkExistingSession(){
+  const { data } = await sb.auth.getSession();
+  if(data && data.session && data.session.user){
+    if(inPasswordRecovery){ showResetScreen(data.session.user); return; }
+    await onLoggedIn(data.session.user);
+  }
+}
+
+async function logout(){
+  await sb.auth.signOut();
+  currentUser = null;
+  lists = []; members = []; people = []; items = [];
+  document.getElementById('app-screen').style.display = 'none';
+  document.getElementById('auth-screen').style.display = 'block';
+}
+
+async function changePassword(){
+  const pw = val('a-new-password'), pw2 = val('a-confirm-password');
+  if(!pw || pw.length < 6){ setStatus('a-password-status', 'Password must be at least 6 characters.', true); return; }
+  if(pw !== pw2){ setStatus('a-password-status', "Passwords don't match.", true); return; }
+  const { error } = await sb.auth.updateUser({ password: pw });
+  if(error){ setStatus('a-password-status', error.message, true); return; }
+  document.getElementById('a-new-password').value = '';
+  document.getElementById('a-confirm-password').value = '';
+  setStatus('a-password-status', 'Password updated.', false);
+}
+
+function showResetScreen(user){
+  document.getElementById('auth-screen').style.display = 'none';
+  document.getElementById('app-screen').style.display = 'none';
+  document.getElementById('reset-screen').style.display = 'block';
+  if(user && user.email) document.getElementById('reset-email-note').textContent = `Choose a new password for ${user.email}.`;
+}
+
+function hideResetScreen(){
+  inPasswordRecovery = false;
+  document.getElementById('reset-screen').style.display = 'none';
+  document.getElementById('reset-new-password').value = '';
+  document.getElementById('reset-confirm-password').value = '';
+  setStatus('reset-status', '', false);
+  history.replaceState(null, '', window.location.pathname + window.location.search);
+}
+
+async function saveNewPassword(){
+  const pw = val('reset-new-password'), pw2 = val('reset-confirm-password');
+  if(!pw || pw.length < 6){ setStatus('reset-status', 'Password must be at least 6 characters.', true); return; }
+  if(pw !== pw2){ setStatus('reset-status', "Passwords don't match.", true); return; }
+  const btn = document.getElementById('reset-submit-btn');
+  btn.disabled = true;
+  setStatus('reset-status', 'Saving…', false);
+  const { data, error } = await sb.auth.updateUser({ password: pw });
+  btn.disabled = false;
+  if(error){ setStatus('reset-status', error.message, true); return; }
+  hideResetScreen();
+  await onLoggedIn(data.user);
+}
+
+async function cancelPasswordReset(){
+  hideResetScreen();
+  await sb.auth.signOut();
+  document.getElementById('auth-screen').style.display = 'block';
+  setStatus('auth-status', 'Password not changed. Log in with your current password, or tap "Forgot password?" to try again.', false);
+  document.getElementById('auth-status').style.color = 'var(--dim)';
+}
+
+function handleAuthRedirectHash(){
+  const hash = window.location.hash;
+  if(!hash || hash.length < 2) return;
+  const params = new URLSearchParams(hash.slice(1));
+  if(!(params.get('error') || params.get('error_code'))) return;
+  setStatus('auth-status', params.get('error_code') === 'otp_expired'
+    ? 'That email link has expired or was already used. To reset your password, enter your email below and tap "Forgot password?" for a new link.'
+    : (params.get('error_description') || 'That link has expired or was already used.'), true);
+  history.replaceState(null, '', window.location.pathname + window.location.search);
+}
+
+// ---------- INSTALL ----------
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  document.getElementById('install-btn').hidden = false;
+});
+document.getElementById('install-btn').addEventListener('click', async () => {
+  if(!deferredPrompt) return;
+  document.getElementById('install-btn').hidden = true;
+  deferredPrompt.prompt();
+  await deferredPrompt.userChoice;
+  deferredPrompt = null;
+});
+
+// Someone else may have changed a shared list, so fetch again whenever the
+// app comes back to the front (unless a form is open, to keep what's typed).
+async function refreshOnReturn(){
+  if(!currentUser || document.hidden || /form$/.test(currentView)) return;
+  await loadData();
+  renderCurrentView();
+}
+
+function init(){
+  if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  ['auth-email', 'auth-password'].forEach(id => document.getElementById(id).addEventListener('keydown', e => { if(e.key === 'Enter') submitAuth(); }));
+  document.addEventListener('visibilitychange', refreshOnReturn);
+  handleAuthRedirectHash();
+  checkExistingSession();
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
