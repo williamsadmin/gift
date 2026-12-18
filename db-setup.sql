@@ -39,6 +39,10 @@ create table if not exists gift_people (
   created_at timestamptz not null default now()
 );
 
+-- Ticked once everything is sorted for that person; they then move to the
+-- Done section at the bottom of the list.
+alter table gift_people add column if not exists done boolean not null default false;
+
 -- Presents for a person. Each price comes off that person's budget.
 create table if not exists gift_items (
   id uuid primary key default gen_random_uuid(),

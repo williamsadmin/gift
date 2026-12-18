@@ -1,5 +1,5 @@
 // Gift service worker: makes the app installable and lets it open offline.
-const CACHE = 'gift-v3';
+const CACHE = 'gift-v4';
 const SHELL = [
   './',
   './index.html',

@@ -121,14 +121,19 @@
   .gift{display:flex;align-items:flex-start;gap:12px;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px;margin-bottom:8px;}
   .tick{flex-shrink:0;width:26px;height:26px;border-radius:8px;border:2px solid var(--dim);background:none;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;margin-top:1px;}
   .tick svg{width:15px;height:15px;opacity:0;}
-  .gift.bought .tick{background:var(--good);border-color:var(--good);}
-  .gift.bought .tick svg{opacity:1;}
+  .done .tick{background:var(--good);border-color:var(--good);}
+  .done .tick svg{opacity:1;}
   .gift-main{flex:1;min-width:0;cursor:pointer;}
   .gift-name{font-weight:700;word-wrap:break-word;}
   .gift-meta{color:var(--dim);font-size:12.5px;margin-top:2px;display:flex;flex-wrap:wrap;gap:4px 10px;}
   .gift-meta a{color:var(--accent);font-weight:700;text-decoration:none;}
   .gift-price{flex-shrink:0;font-weight:800;cursor:pointer;}
-  .gift.bought .gift-price{color:var(--dim);}
+  .row.prow{display:flex;gap:12px;align-items:flex-start;cursor:default;}
+  .prow-main{flex:1;min-width:0;cursor:pointer;}
+  .row.prow.done .row-title{color:var(--dim);}
+  .row.prow.done{background:transparent;}
+  .done-head{display:flex;width:100%;justify-content:space-between;align-items:center;background:none;border:0;border-top:1px solid var(--border);color:var(--dim);font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;padding:16px 2px 10px;margin-top:14px;cursor:pointer;}
+  .done-head span:last-child{color:var(--accent);letter-spacing:0;text-transform:none;font-size:13.5px;}
   .quick{display:grid;grid-template-columns:1fr 96px auto;gap:8px;}
   .quick .btn{padding:0 16px;}
 
@@ -267,7 +272,6 @@
         <div class="field"><label class="lbl" for="g-name">Present</label><input type="text" id="g-name" placeholder="e.g. Slippers" autocomplete="off"></div>
         <div class="field"><label class="lbl" for="g-price">Price</label><div class="money"><span>£</span><input type="number" id="g-price" inputmode="decimal" min="0" step="0.01" placeholder="0.00" oninput="updateItemPreview()"></div></div>
         <div id="g-preview" class="preview" hidden></div>
-        <label class="check"><input type="checkbox" id="g-bought">Bought</label>
         <div class="field"><label class="lbl" for="g-link">Link (optional)</label><input type="url" id="g-link" placeholder="https://…" autocomplete="off"></div>
         <div class="field"><label class="lbl" for="g-notes">Notes (optional)</label><textarea id="g-notes" placeholder="Size, colour, where to buy…"></textarea></div>
         <button class="btn" id="g-save-btn" onclick="saveItem()">Add present</button>
@@ -433,7 +437,7 @@ function showToast(msg, isError){
 }
 
 // ---------- BUDGET MATHS ----------
-// Every present's price comes off its person's budget, bought or not.
+// Every present's price comes off its person's budget.
 function personStats(personId){
   const p = people.find(x => x.id === personId);
   const gifts = items.filter(i => i.person_id === personId);
@@ -441,7 +445,6 @@ function personStats(personId){
   const budget = p && p.budget != null ? Number(p.budget) : null;
   return {
     budget, spent, count: gifts.length,
-    bought: gifts.filter(i => i.bought).length,
     left: budget == null ? null : round2(budget - spent)
   };
 }
@@ -454,8 +457,7 @@ function listStats(listId){
   const budget = budgeted.length ? round2(budgeted.reduce((s, p) => s + Number(p.budget), 0)) : null;
   const spent = round2(gifts.reduce((s, i) => s + (Number(i.price) || 0), 0));
   return {
-    people: ps.length, budget, spent, count: gifts.length,
-    bought: gifts.filter(i => i.bought).length,
+    people: ps.length, done: ps.filter(p => p.done).length, budget, spent, count: gifts.length,
     left: budget == null ? null : round2(budget - spent)
   };
 }
@@ -493,7 +495,7 @@ function currentList(){ return lists.find(l => l.id === currentListId) || null; 
 function currentPerson(){ return people.find(p => p.id === currentPersonId) || null; }
 function isOwner(list){ return list && list.owner_id === currentUser.id; }
 function openList(id){
-  if(id !== currentListId){ browse.people.q = ''; browse.people.open = false; }
+  if(id !== currentListId){ browse.people.q = ''; browse.people.open = false; showDonePeople = false; }
   currentListId = id;
   switchView('list');
 }
@@ -516,7 +518,7 @@ const BROWSE = {
     placeholder: 'Search people and presents',
     sorts: [['az', 'A–Z'], ['za', 'Z–A'], ['oldest', 'Order added'], ['newest', 'Newest first'], ['left', 'Most budget left'], ['spent', 'Most spent']],
     filters: [
-      ['Presents', [['none', 'No presents yet'], ['tobuy', 'Still to buy'], ['allbought', 'All bought']]],
+      ['Presents', [['none', 'No presents yet'], ['some', 'Has presents']]],
       ['Budget', [['over', 'Over budget'], ['under', 'Within budget'], ['nobudget', 'No budget']]]
     ]
   }
@@ -646,7 +648,9 @@ function listSearchHits(l, q){
 function listRowHtml(l, hits){
   const st = listStats(l.id);
   const shared = members.some(m => m.list_id === l.id);
-  const bits = [plural(st.people, 'person', 'people'), plural(st.count, 'present')];
+  const bits = [plural(st.people, 'person', 'people')];
+  if(st.done) bits.push(`${st.done} done`);
+  bits.push(plural(st.count, 'present'));
   const over = st.left != null && st.left < 0;
   const right = st.budget == null
     ? `${money(st.spent)}<small>spent</small>`
@@ -707,7 +711,7 @@ function renderList(){
   let html = `<h1>${escapeHtml(l.name)}</h1>
     <p class="sub">${l.occasion_date ? escapeHtml(whenText(l.occasion_date)) : 'No date set'}${!isOwner(l) ? ` · shared by ${escapeHtml(l.owner_email || 'someone')}` : ''}</p>
     <div class="card">${tilesHtml(st)}
-      <div class="note">${plural(st.count, 'present')}, ${st.bought} bought.${st.people && st.budget == null ? ' Give people a budget to see what’s left.' : ''}</div>
+      <div class="note">${plural(st.count, 'present')}.${st.people ? (st.people > st.done ? ` ${st.people - st.done} of ${plural(st.people, 'person', 'people')} still to do.` : ' Everyone is done.') : ''}${st.people && st.budget == null ? ' Give people a budget to see what’s left.' : ''}</div>
     </div>
     <div class="section-title">People <button class="btn small" onclick="startNewPerson()">+ Add person</button></div>`;
   html += count
@@ -718,6 +722,7 @@ function renderList(){
   document.getElementById('list-body').innerHTML = html;
   if(count) renderPeopleResults();
 }
+const TICK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="#14101A" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
 const PEOPLE_SORTS = {
   az: byName,
   za: (a, b) => byName(b, a),
@@ -734,8 +739,7 @@ const PEOPLE_SORTS = {
 function personFilterTest(p, key){
   const st = personStats(p.id);
   return key === 'none' ? st.count === 0
-    : key === 'tobuy' ? st.count > 0 && st.bought < st.count
-    : key === 'allbought' ? st.count > 0 && st.bought === st.count
+    : key === 'some' ? st.count > 0
     : key === 'over' ? st.left != null && st.left < 0
     : key === 'under' ? st.left != null && st.left >= 0
     : key === 'nobudget' ? st.budget == null
@@ -757,8 +761,33 @@ function renderPeopleResults(){
     .map(p => ({ p, hits: personSearchHits(p, q) }))
     .filter(x => x.hits !== null)
     .sort((x, y) => PEOPLE_SORTS[b.sort](x.p, y.p));
-  el.innerHTML = resultsNote('people', shown.length, all.length)
-    + (shown.length ? shown.map(x => personRowHtml(x.p, x.hits)).join('') : `<div class="empty">Nobody matches.</div>`);
+  const todo = shown.filter(x => !x.p.done), done = shown.filter(x => x.p.done);
+  let html = resultsNote('people', shown.length, all.length);
+  if(!shown.length){
+    html += `<div class="empty">Nobody matches.</div>`;
+  } else {
+    html += todo.length ? todo.map(x => personRowHtml(x.p, x.hits)).join('')
+      : `<div class="empty">${browsing('people') ? 'Nobody still to do matches.' : 'Everyone is done.'}</div>`;
+    if(done.length){
+      // Folded away unless opened, or a search/filter is on so matches show.
+      const open = showDonePeople || browsing('people');
+      html += `<button class="done-head" onclick="toggleDonePeople()"><span>Done · ${done.length}</span><span>${open ? 'Hide' : 'Show'}</span></button>`;
+      if(open) html += done.map(x => personRowHtml(x.p, x.hits)).join('');
+    }
+  }
+  el.innerHTML = html;
+}
+let showDonePeople = false;
+function toggleDonePeople(){ showDonePeople = !showDonePeople; renderPeopleResults(); }
+// Ticking a person moves them to the Done section (and back again).
+async function togglePersonDone(id){
+  const p = people.find(x => x.id === id);
+  if(!p) return;
+  p.done = !p.done;
+  renderCurrentView();
+  showToast(p.done ? `${p.name} is done.` : `${p.name} is back on the to-do list.`);
+  const { error } = await sb.from('gift_people').update({ done: p.done }).eq('id', id);
+  if(error){ p.done = !p.done; renderCurrentView(); showToast(`Couldn't save that: ${error.message}`, true); }
 }
 function personRowHtml(p, hits){
   const st = personStats(p.id);
@@ -766,14 +795,17 @@ function personRowHtml(p, hits){
   const right = st.budget == null
     ? `${money(st.spent)}<small>no budget</small>`
     : `${money(Math.abs(st.left))}<small>${over ? 'over' : 'left of ' + money(st.budget)}</small>`;
-  const meta = st.count ? `${plural(st.count, 'present')} · ${st.bought} bought` : 'No presents yet';
-  return `<button class="row" onclick="openPerson('${p.id}')">
-    <div class="row-top">
-      <div style="min-width:0;"><div class="row-title">${escapeHtml(p.name)}</div><div class="row-meta">${meta}</div>${matchHtml(hits)}</div>
-      <div class="row-right${over ? ' over' : ''}">${right}</div>
+  const meta = st.count ? plural(st.count, 'present') : 'No presents yet';
+  return `<div class="row prow${p.done ? ' done' : ''}">
+    <button class="tick" onclick="togglePersonDone('${p.id}')" aria-label="${p.done ? 'Move back to still to do' : 'Mark as done'}">${TICK_SVG}</button>
+    <div class="prow-main" onclick="openPerson('${p.id}')">
+      <div class="row-top">
+        <div style="min-width:0;"><div class="row-title">${escapeHtml(p.name)}</div><div class="row-meta">${meta}</div>${matchHtml(hits)}</div>
+        <div class="row-right${over ? ' over' : ''}">${right}</div>
+      </div>
+      ${barHtml(st.spent, st.budget, true)}
     </div>
-    ${barHtml(st.spent, st.budget, true)}
-  </button>`;
+  </div>`;
 }
 
 // ---------- SHARING ----------
@@ -912,12 +944,13 @@ function renderPerson(){
   document.querySelector('#person-back span').textContent = l.name;
   const st = personStats(p.id);
   const gifts = items.filter(i => i.person_id === p.id)
-    .sort((a, b) => (a.bought - b.bought) || String(a.created_at).localeCompare(String(b.created_at)));
+    .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
   let html = `<h1>${escapeHtml(p.name)}</h1>
     ${p.notes ? `<p class="sub" style="white-space:pre-wrap;">${escapeHtml(p.notes)}</p>` : '<div style="height:10px"></div>'}
     <div class="card">${tilesHtml(st)}
       ${st.budget == null ? '<div class="note">No budget set. <button class="link-btn" style="padding:0;font-size:13px;" onclick="editPerson()">Add one</button></div>' : ''}
     </div>
+    <label class="check"><input type="checkbox" ${p.done ? 'checked' : ''} onchange="togglePersonDone('${p.id}')">Done: everything's sorted for ${escapeHtml(p.name)}</label>
     <div class="section-title">Presents</div>
     <div class="card" style="padding:12px;">
       <div class="quick">
@@ -936,11 +969,10 @@ function giftHtml(g){
   const meta = [];
   if(g.link) meta.push(`<a href="${escapeHtml(safeLink(g.link))}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${escapeHtml(linkLabel(g.link))} ↗</a>`);
   if(g.notes) meta.push(`<span>${escapeHtml(g.notes.split('\n')[0])}</span>`);
-  return `<div class="gift${g.bought ? ' bought' : ''}">
-    <button class="tick" onclick="toggleBought('${g.id}')" aria-label="${g.bought ? 'Mark as not bought' : 'Mark as bought'}"><svg viewBox="0 0 24 24" fill="none" stroke="#14101A" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></button>
+  return `<div class="gift">
     <div class="gift-main" onclick="editItem('${g.id}')">
       <div class="gift-name">${escapeHtml(g.name)}</div>
-      <div class="gift-meta">${g.bought ? '<span>Bought</span>' : ''}${meta.join('')}</div>
+      ${meta.length ? `<div class="gift-meta">${meta.join('')}</div>` : ''}
     </div>
     <div class="gift-price" onclick="editItem('${g.id}')">${g.price != null ? money(Number(g.price)) : '—'}</div>
   </div>`;
@@ -956,14 +988,6 @@ async function quickAddItem(){
   await loadData();
   renderPerson();
   document.getElementById('quick-gift').focus();
-}
-async function toggleBought(id){
-  const g = items.find(i => i.id === id);
-  if(!g) return;
-  g.bought = !g.bought;
-  renderPerson();
-  const { error } = await sb.from('gift_items').update({ bought: g.bought }).eq('id', id);
-  if(error){ g.bought = !g.bought; renderPerson(); showToast(`Couldn't save that: ${error.message}`, true); }
 }
 
 // ---------- NEW / EDIT PERSON ----------
@@ -1027,7 +1051,6 @@ async function deletePerson(){
 function fillItemForm(g){
   document.getElementById('g-name').value = g ? g.name : (val('quick-gift') || '');
   document.getElementById('g-price').value = g ? (g.price != null ? g.price : '') : (val('quick-price') || '');
-  document.getElementById('g-bought').checked = !!(g && g.bought);
   document.getElementById('g-link').value = g ? (g.link || '') : '';
   document.getElementById('g-notes').value = g ? (g.notes || '') : '';
   setStatus('g-status', '', false);
@@ -1074,7 +1097,7 @@ async function saveItem(){
   if(!name){ setStatus('g-status', 'Say what the present is.', true); return; }
   const price = numOrNull('g-price');
   if(Number.isNaN(price) || (price != null && price < 0)){ setStatus('g-status', 'Enter the price as a number, e.g. 24.99.', true); return; }
-  const row = { name, price, bought: document.getElementById('g-bought').checked, link: val('g-link').trim() || null, notes: val('g-notes').trim() || null };
+  const row = { name, price, link: val('g-link').trim() || null, notes: val('g-notes').trim() || null };
   setStatus('g-status', 'Saving…', false);
   const p = currentPerson();
   const { error } = editingItemId
