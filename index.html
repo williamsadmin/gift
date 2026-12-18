@@ -96,6 +96,27 @@
   .pill{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:2px 8px;background:var(--accent-soft);color:var(--accent);margin-left:6px;vertical-align:2px;}
   .empty{color:var(--dim);text-align:center;padding:24px 8px;font-size:14px;}
 
+  /* Search, filter & sort */
+  .browse{margin-bottom:8px;}
+  .search{position:relative;}
+  .search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:18px;height:18px;color:var(--dim);pointer-events:none;}
+  .search input{padding-left:38px;}
+  .browse-row{display:flex;gap:10px;align-items:center;margin-top:8px;}
+  .filter-btn{display:inline-flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--border);border-radius:999px;color:var(--text);font-weight:700;font-size:14px;padding:8px 14px;cursor:pointer;flex-shrink:0;}
+  .filter-btn svg{width:16px;height:16px;}
+  .filter-btn.on{border-color:var(--accent);color:var(--accent);}
+  .filter-btn .n{background:var(--accent);color:var(--ink);border-radius:999px;font-size:11.5px;padding:1px 7px;}
+  .sort{flex:1;min-width:0;display:flex;align-items:center;justify-content:flex-end;gap:8px;color:var(--dim);font-size:13px;font-weight:600;}
+  .sort select{width:auto;min-width:0;max-width:210px;padding:7px 10px;}
+  .filter-panel{margin:10px 0 0;}
+  .filter-panel h3{font-size:13px;color:var(--dim);font-weight:700;margin:0 0 8px;}
+  .filter-panel .chips + h3{margin-top:14px;}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;}
+  .chip{background:var(--surface-2);border:1px solid var(--border);border-radius:999px;color:var(--text);font-size:13.5px;font-weight:600;padding:7px 12px;cursor:pointer;}
+  .chip.on{background:var(--accent-soft);border-color:var(--accent);color:#FBC4E0;}
+  .results-note{display:flex;justify-content:space-between;align-items:center;gap:10px;color:var(--dim);font-size:13px;margin:12px 2px 8px;}
+  .row-match{color:var(--accent);font-size:12.5px;font-weight:600;margin-top:3px;}
+
   /* Presents */
   .gift{display:flex;align-items:flex-start;gap:12px;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px;margin-bottom:8px;}
   .tick{flex-shrink:0;width:26px;height:26px;border-radius:8px;border:2px solid var(--dim);background:none;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;margin-top:1px;}
@@ -471,21 +492,158 @@ function renderCurrentView(){
 function currentList(){ return lists.find(l => l.id === currentListId) || null; }
 function currentPerson(){ return people.find(p => p.id === currentPersonId) || null; }
 function isOwner(list){ return list && list.owner_id === currentUser.id; }
-function openList(id){ currentListId = id; switchView('list'); }
+function openList(id){
+  if(id !== currentListId){ browse.people.q = ''; browse.people.open = false; }
+  currentListId = id;
+  switchView('list');
+}
 function openPerson(id){ currentPersonId = id; switchView('person'); }
+
+// ---------- SEARCH, FILTER & SORT ----------
+// One set for the Lists page and one for the people on a list. The sort and
+// filters are remembered on this device; the search box starts empty.
+// Within a filter group any ticked option counts; across groups, all must.
+const BROWSE = {
+  lists: {
+    placeholder: 'Search lists, people and presents',
+    sorts: [['date', 'Date (soonest first)'], ['az', 'A–Z'], ['za', 'Z–A'], ['newest', 'Newest first'], ['oldest', 'Oldest first']],
+    filters: [
+      ['Whose', [['mine', 'Mine'], ['shared', 'Shared with me']]],
+      ['When', [['upcoming', 'Upcoming'], ['nodate', 'No date'], ['past', 'Past']]]
+    ]
+  },
+  people: {
+    placeholder: 'Search people and presents',
+    sorts: [['az', 'A–Z'], ['za', 'Z–A'], ['oldest', 'Order added'], ['newest', 'Newest first'], ['left', 'Most budget left'], ['spent', 'Most spent']],
+    filters: [
+      ['Presents', [['none', 'No presents yet'], ['tobuy', 'Still to buy'], ['allbought', 'All bought']]],
+      ['Budget', [['over', 'Over budget'], ['under', 'Within budget'], ['nobudget', 'No budget']]]
+    ]
+  }
+};
+const browse = {
+  lists: { q: '', sort: 'date', filters: new Set(), open: false },
+  people: { q: '', sort: 'az', filters: new Set(), open: false }
+};
+function browseKey(kind){ return `giftBrowse_${kind}_${currentUser ? currentUser.id : ''}`; }
+function saveBrowse(kind){
+  try{ localStorage.setItem(browseKey(kind), JSON.stringify({ sort: browse[kind].sort, filters: [...browse[kind].filters] })); } catch(e){}
+}
+function loadBrowse(){
+  for(const kind of ['lists', 'people']){
+    const b = browse[kind], opts = BROWSE[kind];
+    b.q = ''; b.open = false; b.sort = opts.sorts[0][0]; b.filters = new Set();
+    try{
+      const saved = JSON.parse(localStorage.getItem(browseKey(kind)) || 'null');
+      if(saved){
+        if(opts.sorts.some(o => o[0] === saved.sort)) b.sort = saved.sort;
+        b.filters = new Set((saved.filters || []).filter(f => opts.filters.some(g => g[1].some(o => o[0] === f))));
+      }
+    } catch(e){}
+  }
+}
+function passesFilters(kind, obj, test){
+  const sel = browse[kind].filters;
+  return BROWSE[kind].filters.every(([, opts]) => {
+    const on = opts.filter(o => sel.has(o[0]));
+    return !on.length || on.some(o => test(obj, o[0]));
+  });
+}
+function browsing(kind){ return !!(browse[kind].q.trim() || browse[kind].filters.size); }
+function toolbarHtml(kind){
+  const b = browse[kind], opts = BROWSE[kind], n = b.filters.size;
+  return `<div class="browse">
+    <div class="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input type="search" id="${kind}-q" placeholder="${opts.placeholder}" value="${escapeHtml(b.q)}" oninput="onSearch('${kind}')" autocomplete="off" enterkeyhint="search">
+    </div>
+    <div class="browse-row">
+      <button class="filter-btn${n ? ' on' : ''}" onclick="toggleBrowsePanel('${kind}')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8.5V19l-4 2v-7.5z"/></svg>
+        Filter${n ? ` <span class="n">${n}</span>` : ''}
+      </button>
+      <label class="sort"><span>Sort</span>
+        <select onchange="setSort('${kind}', this.value)">${opts.sorts.map(([v, l]) => `<option value="${v}"${v === b.sort ? ' selected' : ''}>${l}</option>`).join('')}</select>
+      </label>
+    </div>
+    <div class="card filter-panel"${b.open ? '' : ' hidden'}>
+      ${opts.filters.map(([title, group]) => `<h3>${title}</h3><div class="chips">${group.map(([v, l]) =>
+        `<button class="chip${b.filters.has(v) ? ' on' : ''}" onclick="toggleBrowseFilter('${kind}', '${v}')">${l}</button>`).join('')}</div>`).join('')}
+      <div class="btn-row">
+        <button class="btn ghost" onclick="clearBrowse('${kind}')">Clear filters</button>
+        <button class="btn" onclick="toggleBrowsePanel('${kind}')">Done</button>
+      </div>
+    </div>
+  </div>`;
+}
+function rerenderBrowse(kind){ kind === 'lists' ? renderLists() : renderList(); }
+function onSearch(kind){
+  browse[kind].q = val(kind + '-q');
+  kind === 'lists' ? renderListsResults() : renderPeopleResults();
+}
+function toggleBrowsePanel(kind){ browse[kind].open = !browse[kind].open; rerenderBrowse(kind); }
+function toggleBrowseFilter(kind, v){
+  const f = browse[kind].filters;
+  f.has(v) ? f.delete(v) : f.add(v);
+  saveBrowse(kind);
+  rerenderBrowse(kind);
+}
+function setSort(kind, v){ browse[kind].sort = v; saveBrowse(kind); kind === 'lists' ? renderListsResults() : renderPeopleResults(); }
+function clearBrowse(kind){
+  browse[kind].q = ''; browse[kind].filters.clear();
+  saveBrowse(kind);
+  rerenderBrowse(kind);
+}
+function resultsNote(kind, shown, total){
+  if(!browsing(kind)) return '';
+  return `<div class="results-note"><span>Showing ${shown} of ${total}</span><button class="link-btn" style="padding:0;font-size:13px;" onclick="clearBrowse('${kind}')">Clear search &amp; filters</button></div>`;
+}
+const has = (text, q) => (text || '').toLowerCase().includes(q);
+// Search hits that aren't in the name itself, e.g. a present on that list.
+function matchHtml(hits){
+  if(!hits || !hits.length) return '';
+  const more = hits.length > 3 ? ` +${hits.length - 3} more` : '';
+  return `<div class="row-match">Matches: ${hits.slice(0, 3).map(escapeHtml).join(', ')}${more}</div>`;
+}
+const byName = (a, b) => a.name.localeCompare(b.name, 'en-GB', { sensitivity: 'base' });
+const byCreated = (a, b) => String(a.created_at).localeCompare(String(b.created_at));
 
 // ---------- ALL LISTS ----------
 // Upcoming dates first (soonest at the top), then lists with no date, then
 // ones whose date has passed (most recent first).
-function sortLists(a, b){
+function sortByDate(a, b){
   const rank = l => !l.occasion_date ? 1 : daysUntil(l.occasion_date) >= 0 ? 0 : 2;
   const ra = rank(a), rb = rank(b);
   if(ra !== rb) return ra - rb;
   if(ra === 0) return a.occasion_date.localeCompare(b.occasion_date);
   if(ra === 2) return b.occasion_date.localeCompare(a.occasion_date);
-  return String(a.created_at).localeCompare(String(b.created_at));
+  return byCreated(a, b);
 }
-function listRowHtml(l){
+const LIST_SORTS = {
+  date: sortByDate,
+  az: byName,
+  za: (a, b) => byName(b, a),
+  newest: (a, b) => byCreated(b, a),
+  oldest: byCreated
+};
+function listFilterTest(l, key){
+  const d = l.occasion_date ? daysUntil(l.occasion_date) : null;
+  return key === 'mine' ? isOwner(l)
+    : key === 'shared' ? !isOwner(l)
+    : key === 'upcoming' ? d != null && d >= 0
+    : key === 'nodate' ? d == null
+    : key === 'past' ? d != null && d < 0
+    : true;
+}
+// null = no match; [] = the list's own name matched; otherwise what did.
+function listSearchHits(l, q){
+  if(!q) return [];
+  if(has(l.name, q)) return [];
+  const hits = people.filter(p => p.list_id === l.id && has(p.name, q)).map(p => p.name)
+    .concat(items.filter(i => i.list_id === l.id && has(i.name, q)).map(i => i.name));
+  return hits.length ? hits : null;
+}
+function listRowHtml(l, hits){
   const st = listStats(l.id);
   const shared = members.some(m => m.list_id === l.id);
   const bits = [plural(st.people, 'person', 'people'), plural(st.count, 'present')];
@@ -498,6 +656,7 @@ function listRowHtml(l){
       <div style="min-width:0;">
         <div class="row-title">${escapeHtml(l.name)}${!isOwner(l) ? '<span class="pill">Shared with you</span>' : shared ? '<span class="pill">Shared</span>' : ''}</div>
         <div class="row-meta">${l.occasion_date ? escapeHtml(whenText(l.occasion_date)) + '<br>' : ''}${bits.join(' · ')}</div>
+        ${matchHtml(hits)}
       </div>
       <div class="row-right${over ? ' over' : ''}">${right}</div>
     </div>
@@ -505,15 +664,38 @@ function listRowHtml(l){
   </button>`;
 }
 function renderLists(){
-  const mine = lists.filter(isOwner).sort(sortLists);
-  const theirs = lists.filter(l => !isOwner(l)).sort(sortLists);
-  let html = `<div class="section-title" style="margin-top:4px;">Your lists <button class="btn small" onclick="startNewList()">+ New list</button></div>`;
-  html += mine.length ? mine.map(listRowHtml).join('')
-    : `<div class="card empty">No lists yet. Make one for each occasion, e.g. Christmas 2026 or Mum's birthday.<br><br><button class="btn small" onclick="startNewList()">Create your first list</button></div>`;
-  if(theirs.length){
-    html += `<div class="section-title">Shared with you</div>` + theirs.map(listRowHtml).join('');
+  let html = `<div class="section-title" style="margin-top:4px;">Lists <button class="btn small" onclick="startNewList()">+ New list</button></div>`;
+  if(!lists.length){
+    html += `<div class="card empty">No lists yet. Make one for each occasion, e.g. Christmas 2026 or Mum's birthday.<br><br><button class="btn small" onclick="startNewList()">Create your first list</button></div>`;
+  } else {
+    html += toolbarHtml('lists') + '<div id="lists-results"></div>';
   }
   document.getElementById('lists-body').innerHTML = html;
+  if(lists.length) renderListsResults();
+}
+function renderListsResults(){
+  const el = document.getElementById('lists-results');
+  if(!el) return;
+  const b = browse.lists, q = b.q.trim().toLowerCase();
+  const shown = lists
+    .filter(l => passesFilters('lists', l, listFilterTest))
+    .map(l => ({ l, hits: listSearchHits(l, q) }))
+    .filter(x => x.hits !== null)
+    .sort((x, y) => LIST_SORTS[b.sort](x.l, y.l));
+  const mine = shown.filter(x => isOwner(x.l));
+  const theirs = shown.filter(x => !isOwner(x.l));
+  const split = lists.some(l => !isOwner(l)); // only label the groups if some lists are shared with you
+  let html = resultsNote('lists', shown.length, lists.length);
+  if(!shown.length){
+    html += `<div class="empty">No lists match.</div>`;
+  } else {
+    if(mine.length){
+      if(split) html += `<div class="section-title">Your lists</div>`;
+      html += mine.map(x => listRowHtml(x.l, x.hits)).join('');
+    }
+    if(theirs.length) html += `<div class="section-title">Shared with you</div>` + theirs.map(x => listRowHtml(x.l, x.hits)).join('');
+  }
+  el.innerHTML = html;
 }
 
 // ---------- ONE LIST ----------
@@ -521,20 +703,64 @@ function renderList(){
   const l = currentList();
   if(!l){ switchView('lists'); return; }
   const st = listStats(l.id);
-  const ps = people.filter(p => p.list_id === l.id).sort((a, b) => a.name.localeCompare(b.name));
+  const count = people.filter(p => p.list_id === l.id).length;
   let html = `<h1>${escapeHtml(l.name)}</h1>
     <p class="sub">${l.occasion_date ? escapeHtml(whenText(l.occasion_date)) : 'No date set'}${!isOwner(l) ? ` · shared by ${escapeHtml(l.owner_email || 'someone')}` : ''}</p>
     <div class="card">${tilesHtml(st)}
       <div class="note">${plural(st.count, 'present')}, ${st.bought} bought.${st.people && st.budget == null ? ' Give people a budget to see what’s left.' : ''}</div>
     </div>
     <div class="section-title">People <button class="btn small" onclick="startNewPerson()">+ Add person</button></div>`;
-  html += ps.length ? ps.map(personRowHtml).join('')
+  html += count
+    ? toolbarHtml('people') + '<div id="people-results"></div>'
     : `<div class="card empty">Nobody on this list yet. Add the people you're buying for.</div>`;
   html += sharingHtml(l);
   if(isOwner(l)) html += `<button class="btn ghost" style="margin-top:6px;" onclick="editList('${l.id}')">Edit or delete list</button>`;
   document.getElementById('list-body').innerHTML = html;
+  if(count) renderPeopleResults();
 }
-function personRowHtml(p){
+const PEOPLE_SORTS = {
+  az: byName,
+  za: (a, b) => byName(b, a),
+  oldest: byCreated,
+  newest: (a, b) => byCreated(b, a),
+  // People with no budget go last.
+  left: (a, b) => {
+    const la = personStats(a.id).left, lb = personStats(b.id).left;
+    if(la == null || lb == null) return (la == null) - (lb == null) || byName(a, b);
+    return (lb - la) || byName(a, b);
+  },
+  spent: (a, b) => (personStats(b.id).spent - personStats(a.id).spent) || byName(a, b)
+};
+function personFilterTest(p, key){
+  const st = personStats(p.id);
+  return key === 'none' ? st.count === 0
+    : key === 'tobuy' ? st.count > 0 && st.bought < st.count
+    : key === 'allbought' ? st.count > 0 && st.bought === st.count
+    : key === 'over' ? st.left != null && st.left < 0
+    : key === 'under' ? st.left != null && st.left >= 0
+    : key === 'nobudget' ? st.budget == null
+    : true;
+}
+function personSearchHits(p, q){
+  if(!q) return [];
+  if(has(p.name, q) || has(p.notes, q)) return [];
+  const hits = items.filter(i => i.person_id === p.id && (has(i.name, q) || has(i.notes, q))).map(i => i.name);
+  return hits.length ? hits : null;
+}
+function renderPeopleResults(){
+  const el = document.getElementById('people-results');
+  if(!el) return;
+  const b = browse.people, q = b.q.trim().toLowerCase();
+  const all = people.filter(p => p.list_id === currentListId);
+  const shown = all
+    .filter(p => passesFilters('people', p, personFilterTest))
+    .map(p => ({ p, hits: personSearchHits(p, q) }))
+    .filter(x => x.hits !== null)
+    .sort((x, y) => PEOPLE_SORTS[b.sort](x.p, y.p));
+  el.innerHTML = resultsNote('people', shown.length, all.length)
+    + (shown.length ? shown.map(x => personRowHtml(x.p, x.hits)).join('') : `<div class="empty">Nobody matches.</div>`);
+}
+function personRowHtml(p, hits){
   const st = personStats(p.id);
   const over = st.left != null && st.left < 0;
   const right = st.budget == null
@@ -543,7 +769,7 @@ function personRowHtml(p){
   const meta = st.count ? `${plural(st.count, 'present')} · ${st.bought} bought` : 'No presents yet';
   return `<button class="row" onclick="openPerson('${p.id}')">
     <div class="row-top">
-      <div style="min-width:0;"><div class="row-title">${escapeHtml(p.name)}</div><div class="row-meta">${meta}</div></div>
+      <div style="min-width:0;"><div class="row-title">${escapeHtml(p.name)}</div><div class="row-meta">${meta}</div>${matchHtml(hits)}</div>
       <div class="row-right${over ? ' over' : ''}">${right}</div>
     </div>
     ${barHtml(st.spent, st.budget, true)}
@@ -779,11 +1005,11 @@ async function savePerson(){
     switchView('person');
     return;
   }
-  const { data, error } = await sb.from('gift_people').insert({ ...row, list_id: currentListId }).select().single();
+  const { error } = await sb.from('gift_people').insert({ ...row, list_id: currentListId });
   if(error){ setStatus('p-status', error.message, true); return; }
   await loadData();
-  currentPersonId = data.id;
-  switchView('person');
+  switchView('list');
+  showToast(`${name} added.`);
 }
 async function deletePerson(){
   const p = people.find(x => x.id === editingPersonId);
@@ -950,6 +1176,7 @@ async function onLoggedIn(user){
   document.getElementById('reset-screen').style.display = 'none';
   document.getElementById('app-screen').style.display = 'block';
   currentListId = null; currentPersonId = null;
+  loadBrowse();
   await loadData();
   switchView('lists');
 }
