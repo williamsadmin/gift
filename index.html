@@ -136,6 +136,9 @@
   .flag.on i{background:currentColor;}
   .flag.on i::after{content:'';width:5px;height:3px;border-left:1.8px solid var(--surface);border-bottom:1.8px solid var(--surface);transform:rotate(-45deg) translate(0.5px,-0.5px);}
   .progress{color:var(--dim);font-size:13px;margin:-4px 2px 10px;}
+  .seg{display:flex;gap:3px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:3px;margin-bottom:12px;}
+  .seg button{flex:1;background:none;border:0;border-radius:7px;color:var(--dim);font-size:14px;font-weight:700;padding:9px 4px;cursor:pointer;}
+  .seg button.active{background:var(--accent);color:var(--ink);}
   .row.prow{display:flex;gap:12px;align-items:flex-start;cursor:default;}
   .prow-main{flex:1;min-width:0;cursor:pointer;}
   .row.prow.done .row-title{color:var(--dim);}
@@ -255,6 +258,12 @@
     <section class="view" id="view-person">
       <button class="back" id="person-back" onclick="switchView('list')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg><span>List</span></button>
       <div id="person-body"></div>
+    </section>
+
+    <!-- WRAP & DELIVER: every present on a list -->
+    <section class="view" id="view-progress">
+      <button class="back" onclick="switchView('list')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg><span id="progress-back">List</span></button>
+      <div id="progress-body"></div>
     </section>
 
     <!-- NEW / EDIT PERSON -->
@@ -492,7 +501,7 @@ function tilesHtml(st){
 }
 
 // ---------- NAVIGATION ----------
-const TAB_FOR_VIEW = { 'list': 'lists', 'list-form': 'lists', 'person': 'lists', 'person-form': 'lists', 'item-form': 'lists' };
+const TAB_FOR_VIEW = { 'progress': 'lists', 'list': 'lists', 'list-form': 'lists', 'person': 'lists', 'person-form': 'lists', 'item-form': 'lists' };
 function switchView(view){
   currentView = view;
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + view));
@@ -505,13 +514,14 @@ function renderCurrentView(){
   if(currentView === 'lists') renderLists();
   if(currentView === 'list') renderList();
   if(currentView === 'person') renderPerson();
+  if(currentView === 'progress') renderProgress();
   if(currentView === 'account') document.getElementById('a-email').textContent = `Logged in as ${currentUser.email}`;
 }
 function currentList(){ return lists.find(l => l.id === currentListId) || null; }
 function currentPerson(){ return people.find(p => p.id === currentPersonId) || null; }
 function isOwner(list){ return list && list.owner_id === currentUser.id; }
 function openList(id){
-  if(id !== currentListId){ browse.people.q = ''; browse.people.open = false; showDonePeople = false; }
+  if(id !== currentListId){ browse.people.q = ''; browse.people.open = false; showDonePeople = false; showSharing = false; }
   currentListId = id;
   switchView('list');
 }
@@ -728,6 +738,7 @@ function renderList(){
     <p class="sub">${l.occasion_date ? escapeHtml(whenText(l.occasion_date)) : 'No date set'}${!isOwner(l) ? ` · shared by ${escapeHtml(l.owner_email || 'someone')}` : ''}</p>
     <div class="card">${tilesHtml(st)}
       <div class="note">${plural(st.count, 'present')}${st.count ? ` (${st.wrapped} wrapped, ${st.delivered} delivered)` : ''}.${st.people ? (st.people > st.done ? ` ${st.people - st.done} of ${plural(st.people, 'person', 'people')} still to do.` : ' Everyone is done.') : ''}${st.people && st.budget == null ? ' Give people a budget to see what’s left.' : ''}</div>
+      ${st.count ? `<button class="btn ghost" style="margin-top:12px;" onclick="openProgress()">Wrap &amp; deliver presents</button>` : ''}
     </div>
     <div class="section-title">People <button class="btn small" onclick="startNewPerson()">+ Add person</button></div>`;
   html += count
@@ -831,13 +842,13 @@ function sharingHtml(l){
   const ms = members.filter(m => m.list_id === l.id).sort((a, b) => a.email.localeCompare(b.email));
   if(!isOwner(l)){
     const others = ms.filter(m => m.email !== myEmail());
-    return `<div class="section-title">Sharing</div>
+    return sharingHead(ms.length) + (!showSharing ? '' : `
       <div class="card">
         <p class="sub" style="margin-bottom:8px;">${escapeHtml(l.owner_email || 'The owner')} shared this list with you${others.length ? ` and ${plural(others.length, 'other')}` : ''}. You can add and change people and presents.</p>
         <button class="btn danger" onclick="leaveList()">Leave this list</button>
-      </div>`;
+      </div>`);
   }
-  return `<div class="section-title">Sharing</div>
+  return sharingHead(ms.length) + (!showSharing ? '' : `
     <div class="card">
       <p class="sub" style="margin-bottom:${ms.length ? 4 : 0}px;">${ms.length
         ? 'Shared with:'
@@ -853,8 +864,14 @@ function sharingHtml(l){
       </div>
       <div class="note">They'll see this list when they log in to Gift with that email (they can sign up with it if they're new). Anyone it's shared with can add, change and remove people and presents.</div>
       <div class="status" id="share-status"></div>
-    </div>`;
+    </div>`);
 }
+// Folded away unless opened, like the Done people.
+let showSharing = false;
+function sharingHead(n){
+  return `<button class="done-head" onclick="toggleSharing()"><span>Sharing${n ? ` · ${n}` : ''}</span><span>${showSharing ? 'Hide' : 'Show'}</span></button>`;
+}
+function toggleSharing(){ showSharing = !showSharing; renderList(); }
 async function addMember(){
   const l = currentList();
   const email = val('share-email').trim().toLowerCase();
@@ -1005,9 +1022,80 @@ async function toggleGiftFlag(id, flag){
   const g = items.find(i => i.id === id);
   if(!g) return;
   g[flag] = !g[flag];
-  renderPerson();
+  renderCurrentView();
   const { error } = await sb.from('gift_items').update({ [flag]: g[flag] }).eq('id', id);
-  if(error){ g[flag] = !g[flag]; renderPerson(); showToast(`Couldn't save that: ${error.message}`, true); }
+  if(error){ g[flag] = !g[flag]; renderCurrentView(); showToast(`Couldn't save that: ${error.message}`, true); }
+}
+// Sets wrapped or delivered on several presents in one go.
+async function setGiftFlag(ids, flag, value){
+  if(!ids.length) return;
+  const before = ids.map(id => { const g = items.find(i => i.id === id); return [g, g[flag]]; });
+  before.forEach(([g]) => { g[flag] = value; });
+  renderCurrentView();
+  const { error } = await sb.from('gift_items').update({ [flag]: value }).in('id', ids);
+  if(error){ before.forEach(([g, was]) => { g[flag] = was; }); renderCurrentView(); showToast(`Couldn't save that: ${error.message}`, true); }
+}
+
+// ---------- WRAP & DELIVER ----------
+// Every present on the list in one place, grouped by person, so they can be
+// ticked off without opening each person.
+let progressShow = 'all'; // 'all' | 'wrap' (still to wrap) | 'deliver' (still to deliver)
+function openProgress(){ switchView('progress'); }
+function setProgressShow(v){ progressShow = v; renderProgress(); }
+function progressShown(){
+  const gifts = items.filter(i => i.list_id === currentListId);
+  return progressShow === 'wrap' ? gifts.filter(i => !i.wrapped)
+    : progressShow === 'deliver' ? gifts.filter(i => !i.delivered)
+    : gifts;
+}
+function renderProgress(){
+  const l = currentList();
+  if(!l){ switchView('lists'); return; }
+  document.getElementById('progress-back').textContent = l.name;
+  const st = listStats(l.id);
+  const shown = progressShown();
+  const seg = [['all', 'All'], ['wrap', 'To wrap'], ['deliver', 'To deliver']];
+  let html = `<h1>Wrap &amp; deliver</h1>
+    <p class="sub">${st.wrapped} of ${st.count} wrapped · ${st.delivered} of ${st.count} delivered</p>
+    <div class="seg">${seg.map(([v, t]) => `<button class="${progressShow === v ? 'active' : ''}" onclick="setProgressShow('${v}')">${t}</button>`).join('')}</div>`;
+  if(!shown.length){
+    html += `<div class="card empty">${progressShow === 'wrap' ? 'Everything is wrapped.' : progressShow === 'deliver' ? 'Everything is delivered.' : 'No presents on this list yet.'}</div>`;
+  } else {
+    const ids = shown.map(i => i.id);
+    const allW = shown.every(i => i.wrapped), allD = shown.every(i => i.delivered);
+    html += `<div class="btn-row" style="margin:0 0 6px;">
+      <button class="btn ghost" onclick="bulkProgress('wrapped', ${!allW})">${allW ? 'Unwrap' : 'Wrap'} all ${shown.length}</button>
+      <button class="btn ghost" onclick="bulkProgress('delivered', ${!allD})">${allD ? 'Undeliver' : 'Deliver'} all ${shown.length}</button>
+    </div>`;
+    const ps = people.filter(p => p.list_id === l.id && shown.some(i => i.person_id === p.id)).sort(byName);
+    for(const p of ps){
+      const gifts = shown.filter(i => i.person_id === p.id).sort(byCreated);
+      const pw = gifts.every(i => i.wrapped), pd = gifts.every(i => i.delivered);
+      const gIds = JSON.stringify(gifts.map(i => i.id)).replace(/"/g, "'");
+      html += `<div class="section-title"><span>${escapeHtml(p.name)}${p.done ? ' <span class="pill">Done</span>' : ''}</span>
+        <span style="display:flex;gap:6px;">
+          <button class="flag wrapped${pw ? ' on' : ''}" onclick="setGiftFlag(${gIds}, 'wrapped', ${!pw})"><i></i>All wrapped</button>
+          <button class="flag delivered${pd ? ' on' : ''}" onclick="setGiftFlag(${gIds}, 'delivered', ${!pd})"><i></i>All delivered</button>
+        </span></div>`;
+      html += gifts.map(g => `<div class="gift">
+        <div class="gift-main">
+          <div class="gift-name">${escapeHtml(g.name)}</div>
+          <div class="flags">
+            <button class="flag wrapped${g.wrapped ? ' on' : ''}" onclick="toggleGiftFlag('${g.id}', 'wrapped')"><i></i>Wrapped</button>
+            <button class="flag delivered${g.delivered ? ' on' : ''}" onclick="toggleGiftFlag('${g.id}', 'delivered')"><i></i>Delivered</button>
+          </div>
+        </div>
+        <div class="gift-price" style="cursor:default;color:var(--dim);font-weight:700;">${g.price != null ? money(Number(g.price)) : ''}</div>
+      </div>`).join('');
+    }
+  }
+  document.getElementById('progress-body').innerHTML = html;
+}
+async function bulkProgress(flag, value){
+  const shown = progressShown();
+  const word = flag === 'wrapped' ? (value ? 'wrapped' : 'not wrapped') : (value ? 'delivered' : 'not delivered');
+  if(!confirm(`Mark ${plural(shown.length, 'present')} as ${word}?`)) return;
+  await setGiftFlag(shown.map(i => i.id), flag, value);
 }
 async function quickAddItem(){
   const p = currentPerson();
