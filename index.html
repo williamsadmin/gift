@@ -314,15 +314,12 @@
       </div>
     </section>
 
-    <!-- ACCOUNT -->
+    <!-- SETTINGS -->
     <section class="view" id="view-account">
       <div class="card">
-        <h2>Account</h2>
-        <p class="sub" id="a-email"></p>
-        <div class="field"><label class="lbl" for="a-new-password">New password</label><input type="password" id="a-new-password" autocomplete="new-password"></div>
-        <div class="field"><label class="lbl" for="a-confirm-password">Confirm new password</label><input type="password" id="a-confirm-password" autocomplete="new-password"></div>
-        <button class="btn ghost" onclick="changePassword()">Change password</button>
-        <div class="status" id="a-password-status"></div>
+        <h2>Your account</h2>
+        <p class="sub">Logged in as <strong id="account-email"></strong>. Your password and account are managed in Home, for all the Williams Administration apps at once.</p>
+        <a class="btn ghost" href="https://home.williamsadmin.co.uk/#account" style="text-align:center;text-decoration:none;">Change password or delete account in Home ↗</a>
       </div>
       <button class="btn ghost" id="install-btn" style="margin-bottom:14px;" hidden>Install app</button>
       <button class="btn ghost" onclick="logout()" style="margin-bottom:14px;">Log out</button>
@@ -349,8 +346,8 @@
         Calendar
       </button>
       <button class="tab" data-view="account" onclick="switchView('account')">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
-        Account
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+        Settings
       </button>
     </div>
   </nav>
@@ -515,7 +512,7 @@ function renderCurrentView(){
   if(currentView === 'list') renderList();
   if(currentView === 'person') renderPerson();
   if(currentView === 'progress') renderProgress();
-  if(currentView === 'account') document.getElementById('a-email').textContent = `Logged in as ${currentUser.email}`;
+  if(currentView === 'account') document.getElementById('account-email').textContent = currentUser.email;
 }
 function currentList(){ return lists.find(l => l.id === currentListId) || null; }
 function currentPerson(){ return people.find(p => p.id === currentPersonId) || null; }
@@ -1347,16 +1344,6 @@ async function logout(){
   document.getElementById('auth-screen').style.display = 'block';
 }
 
-async function changePassword(){
-  const pw = val('a-new-password'), pw2 = val('a-confirm-password');
-  if(!pw || pw.length < 6){ setStatus('a-password-status', 'Password must be at least 6 characters.', true); return; }
-  if(pw !== pw2){ setStatus('a-password-status', "Passwords don't match.", true); return; }
-  const { error } = await sb.auth.updateUser({ password: pw });
-  if(error){ setStatus('a-password-status', error.message, true); return; }
-  document.getElementById('a-new-password').value = '';
-  document.getElementById('a-confirm-password').value = '';
-  setStatus('a-password-status', 'Password updated.', false);
-}
 
 function showResetScreen(user){
   document.getElementById('auth-screen').style.display = 'none';
