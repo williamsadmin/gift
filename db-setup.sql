@@ -58,6 +58,10 @@ create table if not exists gift_items (
   created_at timestamptz not null default now()
 );
 
+-- Progress on each present, ticked off separately.
+alter table gift_items add column if not exists wrapped boolean not null default false;
+alter table gift_items add column if not exists delivered boolean not null default false;
+
 create index if not exists gift_people_list_idx on gift_people (list_id);
 create index if not exists gift_items_person_idx on gift_items (person_id);
 create index if not exists gift_list_members_email_idx on gift_list_members (email);
