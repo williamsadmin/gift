@@ -1480,6 +1480,12 @@ async function onLoggedIn(user){
   loadBrowse();
   await loadData();
   switchView('lists');
+  // Linked straight to one list (e.g. from Home's calendar): #list=<id>
+  const m = location.hash.match(/^#list=([\w-]+)$/);
+  if(m){
+    history.replaceState(null, '', location.pathname + location.search);
+    if(lists.some(l => l.id === m[1])) openList(m[1]);
+  }
 }
 
 async function checkExistingSession(){
