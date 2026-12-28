@@ -1,6 +1,6 @@
-# Gift
+# Occasions
 
-Gift lists for each occasion. Add the people you're buying for, give each a budget,
+Present lists for each occasion. Add the people you're buying for, give each a budget,
 and add presents with prices: each price comes off that person's budget.
 Lists can be shared by email with family and friends, who can then add and change
 people and presents too.

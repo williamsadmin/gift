@@ -1,7 +1,7 @@
 {
-  "name": "Gift",
-  "short_name": "Gift",
-  "description": "Gift lists for every occasion, with a budget for each person.",
+  "name": "Occasions",
+  "short_name": "Occasions",
+  "description": "Present lists for every occasion, with a budget for each person.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
