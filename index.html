@@ -953,7 +953,7 @@ async function addMember(){
 }
 async function removeMember(id){
   const m = members.find(x => x.id === id);
-  if(!m || !confirm(`Stop sharing this list with ${m.email}?`)) return;
+  if(!m || !await hsConfirm(`Stop sharing this list with ${m.email}?`)) return;
   const { error } = await sb.from('gift_list_members').delete().eq('id', id);
   if(error){ showToast(error.message, true); return; }
   await loadData();
@@ -974,7 +974,7 @@ async function inviteMember(id){
 async function leaveList(){
   const l = currentList();
   const mine = members.find(m => m.list_id === l.id && m.email === myEmail());
-  if(!mine || !confirm(`Leave "${l.name}"? You won't see it any more unless it's shared with you again.`)) return;
+  if(!mine || !await hsConfirm(`Leave "${l.name}"? You won't see it any more unless it's shared with you again.`)) return;
   const { error } = await sb.from('gift_list_members').delete().eq('id', mine.id);
   if(error){ showToast(error.message, true); return; }
   await loadData();
@@ -1088,7 +1088,7 @@ async function linkListToDay(){
   const id = val('cal-link-list');
   if(!id){ setStatus('cal-status', 'Choose a list first.', true); return; }
   const l = lists.find(x => x.id === id);
-  if(l.occasion_date && !confirm(`Move "${l.name}" from ${fmtDate(l.occasion_date)} to ${fmtDate(calSelected)}?`)) return;
+  if(l.occasion_date && !await hsConfirm(`Move "${l.name}" from ${fmtDate(l.occasion_date)} to ${fmtDate(calSelected)}?`)) return;
   const { error } = await sb.from('gift_lists').update({ occasion_date: calSelected }).eq('id', id);
   if(error){ setStatus('cal-status', error.message, true); return; }
   await loadData();
@@ -1147,7 +1147,7 @@ async function deleteList(){
   const l = lists.find(x => x.id === editingListId);
   if(!l) return;
   const st = listStats(l.id);
-  if(!confirm(`Delete "${l.name}"${st.people ? `, its ${plural(st.people, 'person', 'people')} and ${plural(st.count, 'present')}` : ''}? Anyone it's shared with loses it too. This cannot be undone.`)) return;
+  if(!await hsConfirm(`Delete "${l.name}"${st.people ? `, its ${plural(st.people, 'person', 'people')} and ${plural(st.count, 'present')}` : ''}? Anyone it's shared with loses it too. This cannot be undone.`)) return;
   const { error } = await sb.from('gift_lists').delete().eq('id', l.id);
   if(error){ setStatus('l-status', error.message, true); return; }
   await loadData();
@@ -1278,7 +1278,7 @@ function renderProgress(){
 async function bulkProgress(flag, value){
   const shown = progressShown();
   const word = flag === 'wrapped' ? (value ? 'wrapped' : 'not wrapped') : (value ? 'delivered' : 'not delivered');
-  if(!confirm(`Mark ${plural(shown.length, 'present')} as ${word}?`)) return;
+  if(!await hsConfirm(`Mark ${plural(shown.length, 'present')} as ${word}?`)) return;
   await setGiftFlag(shown.map(i => i.id), flag, value);
 }
 async function quickAddItem(){
@@ -1343,7 +1343,7 @@ async function deletePerson(){
   const p = people.find(x => x.id === editingPersonId);
   if(!p) return;
   const n = items.filter(i => i.person_id === p.id).length;
-  if(!confirm(`Remove ${p.name} from this list${n ? `, with their ${plural(n, 'present')}` : ''}? This cannot be undone.`)) return;
+  if(!await hsConfirm(`Remove ${p.name} from this list${n ? `, with their ${plural(n, 'present')}` : ''}? This cannot be undone.`)) return;
   const { error } = await sb.from('gift_people').delete().eq('id', p.id);
   if(error){ setStatus('p-status', error.message, true); return; }
   await loadData();
@@ -1420,7 +1420,7 @@ async function saveItem(){
 }
 async function deleteItem(){
   const g = items.find(i => i.id === editingItemId);
-  if(!g || !confirm(`Delete ${g.name}?`)) return;
+  if(!g || !await hsConfirm(`Delete ${g.name}?`)) return;
   const { error } = await sb.from('gift_items').delete().eq('id', g.id);
   if(error){ setStatus('g-status', error.message, true); return; }
   await loadData();
@@ -1455,8 +1455,8 @@ async function loadData(){
 async function deleteAllData(){
   const mine = lists.filter(isOwner);
   if(!mine.length){ setStatus('a-delete-status', "You haven't made any lists.", false); return; }
-  if(!confirm(`Delete all ${plural(mine.length, 'list')} you made, with every person and present on them? Anyone you shared them with loses them too. This cannot be undone.`)) return;
-  if(!confirm('Really sure? There is no way to get them back.')) return;
+  if(!await hsConfirm(`Delete all ${plural(mine.length, 'list')} you made, with every person and present on them? Anyone you shared them with loses them too. This cannot be undone.`)) return;
+  if(!await hsConfirm('Really sure? There is no way to get them back.')) return;
   const { error } = await sb.from('gift_lists').delete().eq('owner_id', currentUser.id);
   if(error){ setStatus('a-delete-status', error.message, true); return; }
   await loadData();
