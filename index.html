@@ -224,9 +224,11 @@
   <h1 id="auth-title">Log in</h1>
   <p class="sub">Present lists for every occasion, with a budget for each person.</p>
   <div class="card">
-    <div class="field"><label class="lbl" for="auth-email">Email</label><input type="email" id="auth-email" autocomplete="email"></div>
-    <div class="field"><label class="lbl" for="auth-password">Password</label><input type="password" id="auth-password" autocomplete="current-password"></div>
-    <button class="btn" id="auth-submit-btn" onclick="submitAuth()">Log in</button>
+    <form id="auth-form" method="post" action="#" onsubmit="event.preventDefault(); submitAuth();">
+      <div class="field"><label class="lbl" for="auth-email">Email</label><input type="email" id="auth-email" name="email" autocomplete="username" autocapitalize="none" spellcheck="false"></div>
+      <div class="field"><label class="lbl" for="auth-password">Password</label><input type="password" id="auth-password" name="password" autocomplete="current-password"></div>
+      <button class="btn" id="auth-submit-btn" type="submit">Log in</button>
+    </form>
     <div class="status" id="auth-status"></div>
     <div class="auth-links" id="auth-toggle">Don't have an account? <a onclick="toggleAuthMode()">Sign up</a></div>
     <div class="auth-links"><a onclick="forgotPassword()">Forgot password?</a></div>
@@ -1466,6 +1468,7 @@ function toggleAuthMode(){
   isSignup = !isSignup;
   document.getElementById('auth-title').textContent = isSignup ? 'Sign up' : 'Log in';
   document.getElementById('auth-submit-btn').textContent = isSignup ? 'Sign up' : 'Log in';
+  document.getElementById('auth-password').autocomplete = isSignup ? 'new-password' : 'current-password';   // phones suggest a strong one
   document.getElementById('auth-toggle').innerHTML = isSignup
     ? 'Already have an account? <a onclick="toggleAuthMode()">Log in</a>'
     : "Don't have an account? <a onclick=\"toggleAuthMode()\">Sign up</a>";
@@ -1610,7 +1613,7 @@ async function refreshOnReturn(){
 
 function init(){
   if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-  ['auth-email', 'auth-password'].forEach(id => document.getElementById(id).addEventListener('keydown', e => { if(e.key === 'Enter') submitAuth(); }));
+  // Enter in the login form submits it (it's a <form>).
   document.addEventListener('visibilitychange', refreshOnReturn);
   handleAuthRedirectHash();
   checkExistingSession();
