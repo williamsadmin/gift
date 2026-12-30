@@ -279,6 +279,18 @@
         <h2 id="list-form-title">New list</h2>
         <div class="field"><label class="lbl" for="l-name">Occasion</label><input type="text" id="l-name" placeholder="e.g. Christmas 2026, Mum's birthday" autocomplete="off"></div>
         <div class="field"><label class="lbl" for="l-date">Date (optional)</label><input type="date" id="l-date"></div>
+        <div class="field" id="l-kind-field" hidden>
+          <span class="lbl">Who's it for?</span>
+          <div class="seg" id="l-kind">
+            <button type="button" data-kind="many" onclick="setListKind('many')">Several people</button>
+            <button type="button" data-kind="one" onclick="setListKind('one')">One person</button>
+          </div>
+          <div class="note" id="l-kind-note"></div>
+        </div>
+        <div id="l-one-fields" hidden>
+          <div class="field"><label class="lbl" for="l-for">Their name</label><input type="text" id="l-for" placeholder="e.g. Mum" autocomplete="off"></div>
+          <div class="field"><label class="lbl" for="l-budget">Budget (optional)</label><div class="money"><span>£</span><input type="number" id="l-budget" inputmode="decimal" min="0" step="0.01" placeholder="0.00"></div></div>
+        </div>
         <button class="btn" id="l-save-btn" onclick="saveList()">Create list</button>
         <div class="btn-row">
           <button class="btn ghost" onclick="cancelListForm()">Cancel</button>
@@ -290,7 +302,7 @@
 
     <!-- ONE PERSON -->
     <section class="view" id="view-person">
-      <button class="back" id="person-back" onclick="switchView('list')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg><span>List</span></button>
+      <button class="back" id="person-back" onclick="backFromPerson()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg><span>List</span></button>
       <div id="person-body"></div>
     </section>
 
@@ -562,7 +574,8 @@ function isOwner(list){ return list && list.owner_id === currentUser.id; }
 function openList(id){
   if(id !== currentListId){ browse.people.q = ''; browse.people.open = false; showDonePeople = false; showSharing = false; }
   currentListId = id;
-  switchView('list');
+  const l = currentList();
+  if(isSingle(l)) openSingle(l); else switchView('list');
 }
 function openPerson(id){ currentPersonId = id; switchView('person'); }
 
@@ -713,8 +726,10 @@ function listSearchHits(l, q){
 function listRowHtml(l, hits){
   const st = listStats(l.id);
   const shared = members.some(m => m.list_id === l.id);
-  const bits = [plural(st.people, 'person', 'people')];
-  if(st.done) bits.push(`${st.done} done`);
+  const sp = isSingle(l) ? singlePerson(l) : null;
+  const bits = isSingle(l)
+    ? [sp && sp.name !== l.name ? 'For ' + sp.name : 'One person', ...(st.done ? ['All sorted'] : [])]
+    : [plural(st.people, 'person', 'people'), ...(st.done ? [`${st.done} done`] : [])];
   bits.push(plural(st.count, 'present'));
   const over = st.left != null && st.left < 0;
   const right = st.budget == null
@@ -724,7 +739,7 @@ function listRowHtml(l, hits){
     <div class="row-top">
       <div style="min-width:0;">
         <div class="row-title">${escapeHtml(l.name)}${!isOwner(l) ? '<span class="pill">Shared with you</span>' : shared ? '<span class="pill">Shared</span>' : ''}</div>
-        <div class="row-meta">${l.occasion_date ? escapeHtml(whenText(l.occasion_date)) + '<br>' : ''}${bits.join(' · ')}</div>
+        <div class="row-meta">${l.occasion_date ? escapeHtml(whenText(l.occasion_date)) + '<br>' : ''}${escapeHtml(bits.join(' · '))}</div>
         ${matchHtml(hits)}
       </div>
       <div class="row-right${over ? ' over' : ''}">${right}</div>
@@ -771,6 +786,7 @@ function renderListsResults(){
 function renderList(){
   const l = currentList();
   if(!l){ switchView('lists'); return; }
+  if(isSingle(l)){ openSingle(l); return; }
   const st = listStats(l.id);
   const count = people.filter(p => p.list_id === l.id).length;
   let html = `<h1>${escapeHtml(l.name)}</h1>
@@ -854,7 +870,8 @@ async function togglePersonDone(id){
   if(!p) return;
   p.done = !p.done;
   renderCurrentView();
-  showToast(p.done ? `${p.name} is done.` : `${p.name} is back on the to-do list.`);
+  const one = isSingle(lists.find(l => l.id === p.list_id));
+  showToast(one ? (p.done ? 'All sorted.' : 'Back on the to-do list.') : p.done ? `${p.name} is done.` : `${p.name} is back on the to-do list.`);
   const { error } = await sb.from('gift_people').update({ done: p.done }).eq('id', id);
   if(error){ p.done = !p.done; renderCurrentView(); showToast(`Couldn't save that: ${error.message}`, true); }
 }
@@ -937,7 +954,7 @@ let showSharing = false;
 function sharingHead(n){
   return `<button class="done-head" onclick="toggleSharing()"><span>Sharing${n ? ` · ${n}` : ''}</span><span>${showSharing ? 'Hide' : 'Show'}</span></button>`;
 }
-function toggleSharing(){ showSharing = !showSharing; renderList(); }
+function toggleSharing(){ showSharing = !showSharing; redrawList(); }
 async function addMember(){
   const l = currentList();
   const email = val('share-email').trim().toLowerCase();
@@ -948,7 +965,7 @@ async function addMember(){
   const { error } = await sb.from('gift_list_members').insert({ list_id: l.id, email });
   if(error){ setStatus('share-status', error.message, true); return; }
   await loadData();
-  renderList();
+  redrawList();
   setStatus('share-status', `Shared with ${email}. Tap Invite to send them the link.`, false);
 }
 async function removeMember(id){
@@ -957,7 +974,7 @@ async function removeMember(id){
   const { error } = await sb.from('gift_list_members').delete().eq('id', id);
   if(error){ showToast(error.message, true); return; }
   await loadData();
-  renderList();
+  redrawList();
 }
 // Opens the phone's share sheet (or an email) with the link and what to do.
 async function inviteMember(id){
@@ -1003,7 +1020,10 @@ function pickDay(date){
   if(date.slice(0, 7) !== calMonth) calMonth = date.slice(0, 7);
   renderCalendar();
 }
-function progressText(st){ return st.people ? `${st.done}/${st.people} complete` : 'Nobody added yet'; }
+function progressText(st, l){
+  if(isSingle(l)) return st.done ? 'All sorted' : plural(st.count, 'present');
+  return st.people ? `${st.done}/${st.people} complete` : 'Nobody added yet';
+}
 function occasionRowHtml(l){
   const st = listStats(l.id);
   const bits = [];
@@ -1014,7 +1034,7 @@ function occasionRowHtml(l){
     <div class="row-top">
       <div style="min-width:0;"><div class="row-title">${escapeHtml(l.name)}${!isOwner(l) ? '<span class="pill">Shared with you</span>' : ''}</div>
         <div class="row-meta">${escapeHtml(fmtDate(l.occasion_date))}${bits.length ? ' · ' + bits.join(' · ') : ''}</div></div>
-      <div class="row-right${st.people && st.done === st.people ? ' all-done' : ''}">${progressText(st)}<small>${when}</small></div>
+      <div class="row-right${st.people && st.done === st.people ? ' all-done' : ''}">${progressText(st, l)}<small>${when}</small></div>
     </div>
     ${st.people ? `<div class="bar thin${st.done === st.people ? ' done' : ''}"><i style="width:${st.done / st.people * 100}%"></i></div>` : ''}
   </button>`;
@@ -1100,6 +1120,43 @@ function startNewListOn(date){
   document.getElementById('l-date').value = date;
 }
 
+// ---------- ONE-PERSON LISTS ----------
+// A list is for several people (Christmas) or just one (Mum's birthday).
+// A one-person list still keeps its person behind the scenes, so budgets,
+// presents, sharing and reminders all work the same; it just opens
+// straight on the presents. (gift_lists.one_person, in db-setup.sql.)
+let canOnePerson = false, listKind = 'many';
+const isSingle = l => !!(l && l.one_person);
+function singlePerson(l){ return people.find(p => p.list_id === l.id) || null; }
+function setListKind(kind){
+  listKind = kind;
+  document.querySelectorAll('#l-kind button').forEach(b => b.classList.toggle('active', b.dataset.kind === kind));
+  document.getElementById('l-one-fields').hidden = kind !== 'one';
+  // Switching a list that already has one person: start from them.
+  const only = editingListId && people.filter(p => p.list_id === editingListId);
+  if(kind === 'one' && only && only.length === 1 && !document.getElementById('l-for').value){
+    document.getElementById('l-for').value = only[0].name;
+    if(only[0].budget != null) document.getElementById('l-budget').value = only[0].budget;
+  }
+  document.getElementById('l-kind-note').textContent = kind === 'one'
+    ? 'Goes straight to the presents. E.g. Mum\'s birthday.'
+    : 'Add each person, with their own budget and presents. E.g. Christmas.';
+}
+// Open a one-person list on its presents (adding its person if it has none yet).
+async function openSingle(l){
+  let p = singlePerson(l);
+  if(!p){
+    const { data, error } = await sb.from('gift_people').insert({ list_id: l.id, name: l.name }).select().single();
+    if(error){ showToast(`Couldn't open that list: ${error.message}`, true); return; }
+    people.push(data); p = data;
+  }
+  currentPersonId = p.id;
+  switchView('person');
+}
+function backFromPerson(){ switchView(isSingle(currentList()) ? 'lists' : 'list'); }
+// Sharing changes redraw whichever page the list is on.
+function redrawList(){ isSingle(currentList()) ? renderPerson() : renderList(); }
+
 // ---------- NEW / EDIT LIST ----------
 function startNewList(){
   editingListId = null;
@@ -1108,6 +1165,10 @@ function startNewList(){
   document.getElementById('l-delete-btn').hidden = true;
   document.getElementById('l-name').value = '';
   document.getElementById('l-date').value = '';
+  document.getElementById('l-for').value = '';
+  document.getElementById('l-budget').value = '';
+  document.getElementById('l-kind-field').hidden = !canOnePerson;
+  setListKind('many');
   setStatus('l-status', '', false);
   switchView('list-form');
   document.getElementById('l-name').focus();
@@ -1121,27 +1182,50 @@ function editList(id){
   document.getElementById('l-delete-btn').hidden = false;
   document.getElementById('l-name').value = l.name;
   document.getElementById('l-date').value = l.occasion_date || '';
+  const sp = isSingle(l) ? singlePerson(l) : null;
+  document.getElementById('l-for').value = sp ? sp.name : '';
+  document.getElementById('l-budget').value = sp && sp.budget != null ? sp.budget : '';
+  document.getElementById('l-kind-field').hidden = !canOnePerson;
+  setListKind(isSingle(l) ? 'one' : 'many');
   setStatus('l-status', '', false);
   switchView('list-form');
 }
-function cancelListForm(){ switchView(editingListId ? 'list' : 'lists'); }
+function cancelListForm(){ editingListId ? openList(editingListId) : switchView('lists'); }
 async function saveList(){
   const name = val('l-name').trim();
   if(!name){ setStatus('l-status', 'Give the list a name.', true); return; }
   const row = { name, occasion_date: val('l-date') || null };
+  const one = canOnePerson && listKind === 'one';
+  if(canOnePerson) row.one_person = one;
+  let who = null, budget = null;
+  if(one){
+    who = val('l-for').trim() || name;
+    budget = numOrNull('l-budget');
+    if(Number.isNaN(budget) || (budget != null && budget < 0)){ setStatus('l-status', 'Enter the budget as a number, e.g. 50.', true); return; }
+  }
+  if(one && editingListId){
+    const n = people.filter(p => p.list_id === editingListId).length;
+    if(n > 1){ setStatus('l-status', `This list has ${n} people on it. Remove all but one first, or keep it as several people.`, true); return; }
+  }
   setStatus('l-status', 'Saving…', false);
+  let listId = editingListId;
   if(editingListId){
     const { error } = await sb.from('gift_lists').update(row).eq('id', editingListId);
     if(error){ setStatus('l-status', error.message, true); return; }
-    await loadData();
-    switchView('list');
-    return;
+  } else {
+    const { data, error } = await sb.from('gift_lists').insert({ ...row, owner_id: currentUser.id, owner_email: myEmail() }).select().single();
+    if(error){ setStatus('l-status', error.message, true); return; }
+    listId = data.id;
   }
-  const { data, error } = await sb.from('gift_lists').insert({ ...row, owner_id: currentUser.id, owner_email: myEmail() }).select().single();
-  if(error){ setStatus('l-status', error.message, true); return; }
+  if(one){
+    const p = people.find(x => x.list_id === listId);
+    const { error } = p
+      ? await sb.from('gift_people').update({ name: who, budget }).eq('id', p.id)
+      : await sb.from('gift_people').insert({ list_id: listId, name: who, budget });
+    if(error){ setStatus('l-status', error.message, true); return; }
+  }
   await loadData();
-  currentListId = data.id;
-  switchView('list');
+  openList(listId);
 }
 async function deleteList(){
   const l = lists.find(x => x.id === editingListId);
@@ -1160,16 +1244,21 @@ function renderPerson(){
   const p = currentPerson();
   const l = currentList();
   if(!p || !l){ switchView(l ? 'list' : 'lists'); return; }
-  document.querySelector('#person-back span').textContent = l.name;
+  const one = isSingle(l);
+  document.querySelector('#person-back span').textContent = one ? 'Lists' : l.name;
   const st = personStats(p.id);
   const gifts = items.filter(i => i.person_id === p.id)
     .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
-  let html = `<h1>${escapeHtml(p.name)}</h1>
-    ${p.notes ? `<p class="sub" style="white-space:pre-wrap;">${escapeHtml(p.notes)}</p>` : '<div style="height:10px"></div>'}
-    <div class="card">${tilesHtml(st)}
+  let html = one
+    ? `<h1>${escapeHtml(l.name)}</h1>
+    <p class="sub">${[p.name !== l.name ? 'For ' + escapeHtml(p.name) : '', l.occasion_date ? escapeHtml(whenText(l.occasion_date)) : 'No date set', !isOwner(l) ? 'shared by ' + escapeHtml(l.owner_email || 'someone') : ''].filter(Boolean).join(' · ')}</p>
+    ${p.notes ? `<p class="sub" style="white-space:pre-wrap;margin-top:-6px;">${escapeHtml(p.notes)}</p>` : ''}`
+    : `<h1>${escapeHtml(p.name)}</h1>
+    ${p.notes ? `<p class="sub" style="white-space:pre-wrap;">${escapeHtml(p.notes)}</p>` : '<div style="height:10px"></div>'}`;
+  html += `<div class="card">${tilesHtml(st)}
       ${st.budget == null ? '<div class="note">No budget set. <button class="link-btn" style="padding:0;font-size:13px;" onclick="editPerson()">Add one</button></div>' : ''}
     </div>
-    <label class="check"><input type="checkbox" ${p.done ? 'checked' : ''} onchange="togglePersonDone('${p.id}')">Done: everything's sorted for ${escapeHtml(p.name)}</label>
+    <label class="check"><input type="checkbox" ${p.done ? 'checked' : ''} onchange="togglePersonDone('${p.id}')">Done: everything's sorted${one ? '' : ' for ' + escapeHtml(p.name)}</label>
     <div class="section-title">Presents</div>
     <div class="card" style="padding:12px;">
       <div class="quick">
@@ -1181,8 +1270,16 @@ function renderPerson(){
     </div>`;
   if(gifts.length) html += `<p class="progress">${st.wrapped} of ${st.count} wrapped · ${st.delivered} of ${st.count} delivered</p>`;
   html += gifts.length ? gifts.map(giftHtml).join('') : `<div class="empty">No presents yet.</div>`;
-  html += `<button class="btn ghost" style="margin-top:14px;" onclick="editPerson()">Edit ${escapeHtml(p.name)}</button>`;
+  if(one){
+    html += sharingHtml(l);
+    html += isOwner(l)
+      ? `<button class="btn ghost" style="margin-top:14px;" onclick="editList('${l.id}')">Edit or delete list</button>`
+      : `<button class="btn ghost" style="margin-top:14px;" onclick="editPerson()">Edit budget and notes</button>`;
+  } else {
+    html += `<button class="btn ghost" style="margin-top:14px;" onclick="editPerson()">Edit ${escapeHtml(p.name)}</button>`;
+  }
   document.getElementById('person-body').innerHTML = html;
+  if(one && document.getElementById('share-friends')) showFriendPicker('share-friends', 'share-email', addMember, members.filter(m => m.list_id === l.id).map(m => m.email));
   ['quick-gift', 'quick-price'].forEach(id => document.getElementById(id).addEventListener('keydown', e => { if(e.key === 'Enter') quickAddItem(); }));
 }
 function giftHtml(g){
@@ -1311,14 +1408,14 @@ function editPerson(){
   editingPersonId = p.id;
   document.getElementById('person-form-title').textContent = `Edit ${p.name}`;
   document.getElementById('p-save-btn').textContent = 'Save changes';
-  document.getElementById('p-delete-btn').hidden = false;
+  document.getElementById('p-delete-btn').hidden = isSingle(currentList());
   document.getElementById('p-name').value = p.name;
   document.getElementById('p-budget').value = p.budget != null ? p.budget : '';
   document.getElementById('p-notes').value = p.notes || '';
   setStatus('p-status', '', false);
   switchView('person-form');
 }
-function cancelPersonForm(){ switchView(editingPersonId ? 'person' : 'list'); }
+function cancelPersonForm(){ editingPersonId ? switchView('person') : openList(currentListId); }
 async function savePerson(){
   const name = val('p-name').trim();
   if(!name){ setStatus('p-status', 'Enter their name.', true); return; }
@@ -1447,6 +1544,9 @@ async function loadData(){
     return;
   }
   lists = lRes.data || [];
+  // One-person lists need gift_lists.one_person (db-setup.sql).
+  canOnePerson = lists.length ? 'one_person' in lists[0]
+    : !(await sb.from('gift_lists').select('one_person').limit(1)).error;
   members = mRes.data || [];
   people = pRes.data || [];
   items = iRes.data || [];

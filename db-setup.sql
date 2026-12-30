@@ -15,6 +15,11 @@ create table if not exists gift_lists (
   created_at timestamptz not null default now()
 );
 
+-- A list for just one person (e.g. Mum's birthday) rather than several
+-- (e.g. Christmas). It still has that one person in gift_people; the app
+-- just opens straight on their presents.
+alter table gift_lists add column if not exists one_person boolean not null default false;
+
 -- Who a list is shared with, by email. They see it once they log in to Gift
 -- with that email, even if they sign up after being added.
 create table if not exists gift_list_members (
