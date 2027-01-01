@@ -1,5 +1,5 @@
 // Occasions service worker: makes the app installable and lets it open offline.
-const CACHE = 'gift-v26';
+const CACHE = 'gift-v27';
 const SHELL = [
   './',
   './index.html',
