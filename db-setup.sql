@@ -106,9 +106,8 @@ create policy "gift_lists owner delete" on gift_lists for delete using (owner_id
 -- themselves (leave the list).
 drop policy if exists "gift_list_members read" on gift_list_members;
 create policy "gift_list_members read" on gift_list_members for select using (gift_can_access(list_id));
-drop policy if exists "gift_list_members owner insert" on gift_list_members;
-create policy "gift_list_members owner insert" on gift_list_members for insert
-  with check (exists (select 1 from gift_lists l where l.id = list_id and l.owner_id = auth.uid()));
+-- Adding someone to a list (the owner, and only a friend) is in
+-- app/supabase/homestead-share.sql, with sharing from Home → Friends.
 drop policy if exists "gift_list_members remove" on gift_list_members;
 create policy "gift_list_members remove" on gift_list_members for delete using (
   exists (select 1 from gift_lists l where l.id = list_id and l.owner_id = auth.uid())
