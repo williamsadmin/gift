@@ -124,7 +124,7 @@ create policy "gift_items shared" on gift_items for all
   using (gift_can_access(list_id))
   with check (
     gift_can_access(list_id)
-    and exists (select 1 from gift_people p where p.id = person_id and p.list_id = list_id)
+    and exists (select 1 from gift_people p where p.id = gift_items.person_id and p.list_id = gift_items.list_id)
   );
 
 notify pgrst, 'reload schema';
